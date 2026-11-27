@@ -1,202 +1,135 @@
 # Monte Carlo Option Pricing
 
-Option pricing using Monte Carlo simulation, written in Python, with GPU acceleration via CUDA (using CuPy / Numba).
+[![CI](https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing/actions/workflows/ci.yml)
 
----
+Prices a European option by Monte Carlo simulation on a CPU and on a GPU, and checks every estimate against the
+exact Black-Scholes price. Written to learn two things: how much a GPU really buys on an embarrassingly parallel
+problem, and how to know a simulation is right.
 
-## Table of Contents
+- **Four implementations of the same estimator:** a Python loop (the baseline), vectorised NumPy, CuPy on the GPU, and
+  a hand-written CUDA kernel with Numba.
+- **Every estimate comes with its error:** the price, its standard error and a 95 % confidence interval.
+- **Variance reduction:** antithetic variates, on every backend except the loop.
+- **A benchmark that records what it ran on:** CPU, GPU, library versions, path count and every timing, as JSON.
 
-1. [What is an Option?](#what-is-an-option)
-2. [Option Payoffs](#option-payoffs)
-3. [The Black-Scholes Framework](#the-black-scholes-framework)
-4. [Geometric Brownian Motion](#geometric-brownian-motion)
-5. [Risk-Neutral Pricing](#risk-neutral-pricing)
-6. [Monte Carlo Simulation](#monte-carlo-simulation)
-7. [The Algorithm](#the-algorithm)
-8. [Variance Reduction Techniques](#variance-reduction-techniques)
-9. [CUDA Acceleration](#cuda-acceleration)
-10. [References](#references)
+The theory (payoffs, geometric Brownian motion, risk-neutral pricing, why the error falls as 1/√N) is in
+[docs/theory.md](docs/theory.md).
 
----
+## Results
 
-## What is an Option?
+### The original run (the notebook)
 
-A **financial option** is a derivative contract that gives the holder the *right, but not the obligation*, to buy or sell an underlying asset at a predetermined price (the **strike price** $K$) on or before a specified date (the **expiry** $T$).
+100 million paths, European call, S₀ = 100, K = 105, r = 5 %, σ = 20 %, T = 1 year. Exact price: **8.0214**.
 
-| Type | Right granted | Exercised when |
-|------|--------------|----------------|
-| **Call** | Buy the asset at $K$ | Asset price $S_T > K$ |
-| **Put**  | Sell the asset at $K$ | Asset price $S_T < K$ |
+| Implementation | Time | Per path | vs Python loop | vs NumPy | Price |
+|---|---|---|---|---|---|
+| Python loop | 294.8 s | 2,948 ns | 1× | | 8.0231 |
+| NumPy, vectorised | 7.44 s | 74.4 ns | 40× | 1× | 8.0219 |
+| Numba CUDA kernel | 4.03 s | 40.3 ns | 73× | 1.8× | 8.0194 |
+| CuPy | 0.456 s | 4.6 ns | 647× | 16× | 8.0215 |
 
-Options can also be classified by exercise style:
+Read these with care:
 
-- **European** – can only be exercised at expiry $T$.
-- **American** – can be exercised at any time up to $T$.
-- **Exotic** – path-dependent or have other non-standard features (Asian, barrier, lookback, …).
+- **The GPU model was not recorded,** so the GPU rows cannot be compared with anyone else's hardware.
+- **Each implementation was timed once, with no warm-up.** The Numba time includes JIT compilation, generating
+  100 million seeds on the CPU and copying 800 MB to the device and back. The CuPy time includes its first-call setup.
+- **The honest comparison is against NumPy: 16×.** The 647× is against an interpreter loop that nobody would ship,
+  and that loop was slower than it had to be (see below).
+- **The notebook's kernel used one step of a linear congruential generator per thread.** That is a weak random
+  source. The package's kernel uses an independent xoroshiro128+ stream per thread instead.
 
----
+The notebook, with its outputs, is kept as the record of that run:
+[GPU_programming_mini_project.ipynb](GPU_programming_mini_project.ipynb).
 
-## Option Payoffs
+### A reproducible CPU run
 
-For a **European call** option the payoff at expiry is:
+`python -m mcpricer.bench` on a laptop without a GPU (Intel Core i7-10510U, Python 3.12, NumPy 2.5), best of 3 after
+a warm-up. Full record: [results/cpu-i7-10510u.json](results/cpu-i7-10510u.json).
 
-$$\Pi_{\text{call}} = \max(S_T - K,\; 0)$$
+| Backend | Paths | Best time | Per path | vs loop | Price ± 95 % interval | Exact price inside |
+|---|---|---|---|---|---|---|
+| Python loop | 1,000,000 | 0.688 s | 688 ns | 1× | 8.0248 ± 0.0259 | yes |
+| NumPy, chunked | 100,000,000 | 2.77 s | 27.7 ns | 25× | 8.0232 ± 0.0026 | yes |
 
-For a **European put** option:
+The loop here takes 688 ns per path against 2,948 ns in the notebook, on a different machine: the notebook's loop
+called NumPy's global generator and `np.exp` on a scalar at every iteration. A baseline that slow inflates every
+speedup measured against it, which is why the table above also gives the ratio against NumPy.
 
-$$\Pi_{\text{put}} = \max(K - S_T,\; 0)$$
+**There is no GPU run with a recorded device yet.** If you have a CUDA GPU, the command below produces one.
 
-where $S_T$ is the spot price of the underlying asset at maturity $T$.
+## Use it
 
----
-
-## The Black-Scholes Framework
-
-The industry-standard model for equity options assumes the asset price $S_t$ follows **Geometric Brownian Motion** (GBM) under the real-world probability measure $\mathbb{P}$:
-
-$$dS_t = \mu S_t \, dt + \sigma S_t \, dW_t$$
-
-where:
-
-| Symbol | Meaning |
-|--------|---------|
-| $\mu$ | Expected (drift) rate of return |
-| $\sigma$ | Volatility (annualised standard deviation of returns) |
-| $W_t$ | Standard Brownian motion (Wiener process) under $\mathbb{P}$ |
-
-Key model assumptions:
-
-- Continuous trading with no transaction costs or taxes.
-- No arbitrage opportunities.
-- The risk-free interest rate $r$ is constant.
-- The asset pays no dividends (or a continuous dividend yield $q$ can be incorporated).
-- Log-returns are normally distributed and i.i.d.
-
----
-
-## Geometric Brownian Motion
-
-Applying **Itô's Lemma** to $f(S_t) = \ln S_t$ transforms the SDE into a linear equation with an exact closed-form solution:
-
-$$\ln S_T = \ln S_0 + \left(\mu - \frac{\sigma^2}{2}\right)T + \sigma W_T$$
-
-Hence the asset price at time $T$ is:
-
-$$\boxed{S_T = S_0 \exp\!\left[\left(\mu - \frac{\sigma^2}{2}\right)T + \sigma\sqrt{T}\, Z\right]}$$
-
-where $Z \sim \mathcal{N}(0, 1)$ is a standard normal random variable, because $W_T \sim \mathcal{N}(0, T)$.
-
-This single equation lets us **directly simulate** $S_T$ without stepping through intermediate time points (for plain European options).
-
----
-
-## Risk-Neutral Pricing
-
-The **fundamental theorem of asset pricing** states that the fair (no-arbitrage) price of a derivative is its *expected discounted payoff* under the **risk-neutral measure** $\mathbb{Q}$:
-
-$$V_0 = e^{-rT}\, \mathbb{E}^{\mathbb{Q}}\!\left[\Pi(S_T)\right]$$
-
-Under $\mathbb{Q}$ the drift $\mu$ is replaced by the risk-free rate $r$ (or $r - q$ when a continuous dividend yield $q$ is present):
-
-$$S_T = S_0 \exp\!\left[\left(r - \frac{\sigma^2}{2}\right)T + \sigma\sqrt{T}\, Z\right], \quad Z \sim \mathcal{N}(0,1)$$
-
-For a European call this expectation yields the famous **Black-Scholes formula**:
-
-$$C_0 = S_0 e^{-qT} N(d_1) - K e^{-rT} N(d_2)$$
-
-$$d_1 = \frac{\ln(S_0/K) + (r - q + \sigma^2/2)\,T}{\sigma\sqrt{T}}, \qquad d_2 = d_1 - \sigma\sqrt{T}$$
-
-where $N(\cdot)$ is the standard normal CDF. Monte Carlo reproduces this result numerically and generalises to cases where no closed form exists.
-
----
-
-## Monte Carlo Simulation
-
-### Core Idea
-
-The **Monte Carlo method** approximates the expectation $\mathbb{E}^{\mathbb{Q}}[\Pi]$ by the **sample mean** over $N$ independent simulated payoffs:
-
-$$\hat{V}_0 = e^{-rT} \cdot \frac{1}{N}\sum_{i=1}^{N} \Pi\!\left(S_T^{(i)}\right)$$
-
-By the **Law of Large Numbers**, $\hat{V}_0 \to V_0$ as $N \to \infty$.
-
-### Statistical Error
-
-The estimator has a standard error that decreases as $1/\sqrt{N}$:
-
-$$\text{SE} = \frac{\hat{\sigma}_{\Pi}}{\sqrt{N}}$$
-
-where $\hat{\sigma}_{\Pi}$ is the sample standard deviation of the discounted payoffs. A 95 % confidence interval for the true price is approximately:
-
-$$\hat{V}_0 \pm 1.96 \cdot \text{SE}$$
-
-To halve the standard error you need to quadruple the number of simulations — this $\mathcal{O}(N^{-1/2})$ convergence rate is the main drawback of plain Monte Carlo.
-
----
-
-## The Algorithm
-
-```
-Input : S0, K, r, σ, T, N
-Output: estimated option price V̂, standard error SE
-
-1.  for i = 1 to N do
-2.      Draw  Z_i  ~  N(0,1)
-3.      Compute  S_T^(i) = S0 * exp((r - σ²/2)*T + σ*sqrt(T)*Z_i)
-4.      Compute payoff  Π_i = max(S_T^(i) - K, 0)   [call]
-                     or Π_i = max(K - S_T^(i), 0)   [put]
-5.  end for
-6.  V̂  = exp(-r*T) * mean(Π_i)
-7.  SE = exp(-r*T) * std(Π_i) / sqrt(N)
-8.  return V̂, SE
+```bash
+git clone https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing && cd Monte-Carlo-Option-Pricing
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"            # CPU only
+pip install -e ".[dev,gpu]"        # with CuPy (CUDA 12) and Numba; for CUDA 11 install cupy-cuda11x instead
 ```
 
-For **path-dependent options** (Asian, barrier, etc.) step 3 is replaced by a full discretisation of the GBM path using $M$ time steps $\Delta t = T/M$:
+```python
+from mcpricer import Option, black_scholes_price, price_numpy
 
-$$S_{t + \Delta t} = S_t \exp\!\left[\left(r - \frac{\sigma^2}{2}\right)\Delta t + \sigma\sqrt{\Delta t}\, Z\right]$$
+call = Option(spot=100, strike=105, rate=0.05, volatility=0.2, maturity=1.0)
+estimate = price_numpy(call, paths=10_000_000, seed=42, antithetic=True)
 
----
+print(f"{estimate.price:.4f} ± {estimate.half_width:.4f}")   # 95 % confidence interval
+print(black_scholes_price(call))                              # 8.0214
+print(estimate.contains(black_scholes_price(call)))           # True
+```
 
-## Variance Reduction Techniques
+On a GPU, `mcpricer.gpu.price_cupy` and `mcpricer.gpu.price_numba_cuda` take the same arguments.
 
-Plain Monte Carlo can be slow to converge. Several techniques reduce $\hat{\sigma}_{\Pi}$ (and therefore SE) without increasing $N$:
+```bash
+python -m mcpricer.bench                                   # 100 M paths, 3 repeats, writes bench-result.json
+python -m mcpricer.bench --paths 10000000 --antithetic --out my-machine.json
+```
 
-### Antithetic Variates
+## How it is checked
 
-For each random draw $Z_i$, also evaluate the payoff using $-Z_i$. The two payoffs are negatively correlated, so their average has lower variance:
+```bash
+pytest                                              # CPU backends, Black-Scholes, the benchmark script
+NUMBA_ENABLE_CUDASIM=1 pytest tests/test_gpu.py     # the CUDA kernel, on Numba's CPU simulator
+```
 
-$$\Pi_i^{\text{AV}} = \frac{\Pi(S_T(+Z_i)) + \Pi(S_T(-Z_i))}{2}$$
+| What is checked | How |
+|---|---|
+| Black-Scholes is right | Textbook values, put-call parity to 1e-10, no-arbitrage bounds |
+| The simulation is unbiased | Over 20 fixed seeds, the 95 % interval must contain the exact price at least 17 times, for calls and puts, plain and antithetic |
+| The loop and NumPy are the same estimator | Fed the same random draws, they agree to rounding |
+| The error behaves as theory says | 16 times the paths gives a quarter of the standard error |
+| Antithetic variates help | At equal paths the standard error drops by more than 15 % |
+| Batching changes nothing | Any chunk size gives the same result as one batch |
+| The CUDA kernel is right | Same interval test, run on Numba's CUDA simulator in CI; no path is dropped when paths do not divide evenly between threads |
 
-### Control Variates
+CI runs all of this on every push. **It has no GPU:** the CuPy backend shares its pricing expression with the NumPy
+one, but it has not been run on a device by CI, and the kernel has only run on the simulator. The CuPy test runs
+automatically on a machine with CUDA.
 
-Use a correlated quantity with a known expectation (e.g. the underlying asset price $S_T$) to adjust the estimator:
+## Layout
 
-$$\hat{V}_0^{\text{CV}} = \hat{V}_0 - c\,\bigl(\hat{\mathbb{E}}[S_T] - S_0 e^{rT}\bigr)$$
+```
+mcpricer/
+  option.py          the contract (validated)
+  black_scholes.py   exact price
+  estimate.py        Estimate, running statistics, the payoff expression shared by NumPy and CuPy
+  cpu.py             price_loop, price_numpy
+  gpu.py             price_cupy, price_numba_cuda
+  _cuda_kernel.py    the CUDA kernel
+  bench.py           the benchmark
+tests/               pytest
+results/             recorded benchmark runs
+docs/theory.md       the maths
+```
 
-where $c$ is chosen to minimise variance.
+## What comes next
 
-### Quasi-Monte Carlo (Low-Discrepancy Sequences)
+- A GPU run recorded with `mcpricer.bench`: device name, warm-up separated from the timings.
+- Control variates and Sobol sequences, each measured against plain sampling at equal cost.
+- Path-dependent options (Asian, barrier), where there is no closed form and the simulation earns its keep.
 
-Replace pseudo-random uniform samples with deterministic **quasi-random** sequences (Sobol, Halton) that cover the sample space more uniformly, improving convergence to $\mathcal{O}((\log N)^d / N)$.
+The write-up of the validation method is on my site:
+[Checking a Monte Carlo pricer against the closed form](https://www.ahmedberrada.com/writing/monte-carlo-against-black-scholes).
 
----
+## License
 
-## CUDA Acceleration
-
-Generating millions of independent GBM paths is **embarrassingly parallel** — each path simulation is independent of every other. This makes the algorithm an ideal candidate for GPU execution:
-
-- Each CUDA thread simulates one (or a small batch of) price path(s).
-- Random number generation is handled by `cuRAND` (C++) or `CuPy` / `Numba`'s random generators (Python).
-- The final reduction (mean over payoffs) is performed with an efficient parallel reduction kernel.
-
-Typical speed-ups of **100×–1000×** over single-threaded CPU code are achievable for large $N$, making real-time Greeks computation and calibration tractable.
-
----
-
-## References
-
-- Black, F. & Scholes, M. (1973). *The Pricing of Options and Corporate Liabilities*. Journal of Political Economy, 81(3), 637–654.
-- Glasserman, P. (2004). *Monte Carlo Methods in Financial Engineering*. Springer.
-- Hull, J. C. (2022). *Options, Futures, and Other Derivatives* (11th ed.). Pearson.
-- Jäckel, P. (2002). *Monte Carlo Methods in Finance*. Wiley.
-- NVIDIA CUDA Toolkit Documentation – [https://docs.nvidia.com/cuda/](https://docs.nvidia.com/cuda/)
+MIT. See [LICENSE](LICENSE).
