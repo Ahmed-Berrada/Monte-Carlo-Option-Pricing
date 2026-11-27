@@ -72,9 +72,9 @@ from mcpricer import Option, black_scholes_price, price_numpy
 call = Option(spot=100, strike=105, rate=0.05, volatility=0.2, maturity=1.0)
 estimate = price_numpy(call, paths=10_000_000, seed=42, antithetic=True)
 
-print(f"{estimate.price:.4f} ± {estimate.half_width:.4f}")   # 95 % confidence interval
-print(black_scholes_price(call))                              # 8.0214
-print(estimate.contains(black_scholes_price(call)))           # True
+print(f"{estimate.price:.4f} ± {estimate.half_width:.4f}")  # 95 % confidence interval
+print(black_scholes_price(call))  # 8.0214
+print(estimate.contains(black_scholes_price(call)))  # True
 ```
 
 On a GPU, `mcpricer.gpu.price_cupy` and `mcpricer.gpu.price_numba_cuda` take the same arguments.
