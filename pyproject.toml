@@ -1,0 +1,33 @@
+[project]
+name = "mcpricer"
+version = "0.1.0"
+description = "Monte Carlo pricing of European options on CPU and GPU, checked against Black-Scholes"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Ahmed Berrada" }]
+dependencies = ["numpy>=1.26"]
+
+[project.optional-dependencies]
+# CuPy must match the installed CUDA toolkit: cupy-cuda12x for CUDA 12, cupy-cuda11x for CUDA 11.
+gpu = ["cupy-cuda12x", "numba>=0.59"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mcpricer"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: needs a CUDA device"]
+
+[tool.ruff]
+line-length = 110
+# The notebook is kept as the record of the original measurement; the package is what gets linted.
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
