@@ -142,9 +142,17 @@ def main(argv: list[str] | None = None) -> int:
 
     machine = report["machine"]
     print(f"\nCPU: {machine['cpu']}\nGPU: {machine['gpu'] or 'none found'}\nBlack-Scholes: {exact:.4f}\n")
-    print(
-        "| Backend | Paths | Best time | ns per path | Speedup vs loop | vs NumPy | Price ± 95 % CI | Exact inside |"
-    )
+    header = [
+        "Backend",
+        "Paths",
+        "Best time",
+        "ns per path",
+        "vs loop",
+        "vs NumPy",
+        "Price ± 95 % CI",
+        "Exact inside",
+    ]
+    print("| " + " | ".join(header) + " |")
     print("|---|---|---|---|---|---|---|---|")
     loop_ns = results["python_loop"]["ns_per_path"]
     numpy_ns = results["numpy"]["ns_per_path"]
