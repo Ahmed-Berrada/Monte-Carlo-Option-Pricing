@@ -68,9 +68,11 @@ independent validation and no operational controls. Nothing it outputs is invest
   bid-ask.
 
 What was **not** checked: no comparison with a production library such as QuantLib, no review by a second person,
-no real market data, no GPU other than the one above, no Linux GPU run. The Dockerfile has not been built. On
-Linux the CPU suite was run under WSL (Ubuntu 24.04, Python 3.12) with the `ziglang` compiler; a build with g++ is
-what the hosted CI does, and it had not run yet when this was written.
+no real market data, no GPU other than the one above, no Linux GPU run. The Dockerfile has not been built.
+
+On Linux, the hosted CI builds the CPU core with g++ and runs the suite on Python 3.10 and 3.13 (Ubuntu 24.04); it
+also builds the wheel and prices from a clean install. All of it passed on the first run, on 2026-12-09. The same
+suite had passed before that under WSL with the `ziglang` compiler.
 
 ## Service
 
