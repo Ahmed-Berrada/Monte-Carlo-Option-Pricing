@@ -55,11 +55,11 @@ independent validation and no operational controls. Nothing it outputs is invest
 
 ## How it was checked
 
-- **219 automated tests:** the building blocks against published values (Philox known answers), the GPU against
+- **220 automated tests:** the building blocks against published values (Philox known answers), the GPU against
   the CPU stream by stream, every product family against a closed form or against a separate NumPy simulation that
   shares no code with the engine, error estimates against their stated coverage (200 seeds), and the service
-  against malformed and oversized requests. 147 of them need no GPU. The hosted CI has no GPU: it runs those 147
-  on the CPU build of the same core, and the 72 GPU tests were run on the machine named below.
+  against malformed and oversized requests. 148 of them need no GPU. The hosted CI has no GPU: it runs those 148
+  on the CPU build of the same core, and the GPU tests were run on the machine named below.
 - **A recorded validation report**, [`mcpricer/data/validation.json`](../mcpricer/data/validation.json), produced
   by [`tools/validate.py`](../tools/validate.py): 21 checks on the GPU and the same 21 on the CPU, 42 of 42
   passing on 2026-12-09 (RTX 4050 Laptop). The interface shows it in full.
@@ -68,7 +68,7 @@ independent validation and no operational controls. Nothing it outputs is invest
   bid-ask.
 
 What was **not** checked: no comparison with a production library such as QuantLib, no review by a second person,
-no real market data, no GPU other than the one above, no Linux GPU run.
+no real market data, no GPU other than the one above, no Linux GPU run. The Dockerfile has not been built.
 
 ## Service
 

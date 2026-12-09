@@ -32,6 +32,13 @@ def test_one_exercise_date_is_the_european_option(device):
     assert result.diagnostics["early_exercise_probability"] == 0.0
 
 
+def test_price_refuses_to_treat_an_american_option_as_european():
+    from mcpricer import price
+
+    with pytest.raises(ValueError, match="price_american"):
+        price(American(100, 1.0), MODEL, paths=1000, device="cpu")
+
+
 def test_last_exercise_date_must_be_the_maturity():
     with pytest.raises(ValueError, match="maturity"):
         American(100, 1.0, exercise=(0.25, 0.5)).spec()
