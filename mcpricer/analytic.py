@@ -216,8 +216,27 @@ def binomial_price(
     return values[0]
 
 
+def implied_vol(price: float, forward: float, strike: float, maturity: float, discount: float = 1.0,
+                kind: str = "call") -> float:  # fmt: skip
+    """The Black volatility that reproduces `price`, by bisection. NaN when the price admits none."""
+    intrinsic = discount * max(forward - strike if kind == "call" else strike - forward, 0.0)
+    upper = discount * (forward if kind == "call" else strike)
+    if not intrinsic < price < upper:
+        return float("nan")
+    lo, hi = 1e-6, 5.0
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        if black_price(forward, strike, mid * mid * maturity, discount, kind) < price:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 1e-12:
+            break
+    return 0.5 * (lo + hi)
+
+
 __all__ = [
     "Curve", "Greeks", "barrier_price", "binomial_price", "black_price", "digital_price", "european_greeks",
     "european_price",
-    "geometric_asian_price", "lookback_price", "norm_cdf", "norm_pdf",
+    "geometric_asian_price", "implied_vol", "lookback_price", "norm_cdf", "norm_pdf",
 ]  # fmt: skip
