@@ -191,7 +191,33 @@ def lookback_price(
     )  # fmt: skip
 
 
+def binomial_price(
+    spot: float, strike: float, maturity: float, rate: float = 0.0, dividend: float = 0.0, vol: float = 0.2,
+    kind: str = "put", steps: int = 2000, exercise_every: int | None = 1,
+) -> float:  # fmt: skip
+    """Cox-Ross-Rubinstein tree. Exercise is allowed every `exercise_every` steps (None: European).
+
+    With `steps` a multiple of the number of exercise dates, this prices the Bermudan option the simulation
+    exercises, on a method that shares nothing with it.
+    """
+    dt = maturity / steps
+    up = exp(vol * sqrt(dt))
+    growth = exp((rate - dividend) * dt)
+    p = (growth - 1 / up) / (up - 1 / up)
+    if not 0 < p < 1:
+        raise ValueError("too few steps for these parameters")
+    discount = exp(-rate * dt)
+    sign = 1.0 if kind == "call" else -1.0
+    values = [max(sign * (spot * up ** (2 * j - steps) - strike), 0.0) for j in range(steps + 1)]
+    for n in range(steps - 1, -1, -1):
+        values = [discount * (p * values[j + 1] + (1 - p) * values[j]) for j in range(n + 1)]
+        if exercise_every is not None and n % exercise_every == 0 and n > 0:
+            values = [max(v, sign * (spot * up ** (2 * j - n) - strike)) for j, v in enumerate(values)]
+    return values[0]
+
+
 __all__ = [
-    "Curve", "Greeks", "barrier_price", "black_price", "digital_price", "european_greeks", "european_price",
+    "Curve", "Greeks", "barrier_price", "binomial_price", "black_price", "digital_price", "european_greeks",
+    "european_price",
     "geometric_asian_price", "lookback_price", "norm_cdf", "norm_pdf",
 ]  # fmt: skip
