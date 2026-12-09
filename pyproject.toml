@@ -9,8 +9,10 @@ authors = [{ name = "Ahmed Berrada" }]
 dependencies = ["numpy>=1.26"]
 
 [project.optional-dependencies]
-# CuPy must match the installed CUDA toolkit: cupy-cuda12x for CUDA 12, cupy-cuda11x for CUDA 11.
-gpu = ["cupy-cuda12x", "numba>=0.59"]
+# CuPy must match the CUDA major version: cupy-cuda12x for CUDA 12. The [ctk] extra pulls the CUDA runtime
+# libraries from PyPI, so no system-wide CUDA toolkit is needed, only an NVIDIA driver.
+# numba-cuda 0.30 still calls np.row_stack, removed in NumPy 2.4: hence the upper bound on NumPy here.
+gpu = ["cupy-cuda12x[ctk]>=14", "numba>=0.59", "numba-cuda[cu12]>=0.30", "numpy<2.4"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [build-system]
