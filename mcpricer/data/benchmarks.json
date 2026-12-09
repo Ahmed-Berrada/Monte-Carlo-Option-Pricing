@@ -1,0 +1,355 @@
+{
+ "date": "2026-12-09T10:04:17+00:00",
+ "machine": {
+  "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+  "cpu_threads": 16,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.5"
+ },
+ "repeats": 3,
+ "rows": [
+  {
+   "case": "European call, one exact step",
+   "device": "cpu",
+   "precision": "double",
+   "paths": 100000000,
+   "steps": 1,
+   "scenarios": 1,
+   "seconds": [
+    1.3466544000002614,
+    1.3644354999996722,
+    1.3193443000000116
+   ],
+   "best_seconds": 1.3193443000000116,
+   "ns_per_path": 13.193443000000116,
+   "asset_steps_per_second": 75795226.46211389,
+   "price": 8.02178221608964,
+   "half_width": 0.0025861476093003554,
+   "speedup_vs_cpu": null
+  },
+  {
+   "case": "European call, one exact step",
+   "device": "gpu",
+   "precision": "double",
+   "paths": 100000000,
+   "steps": 1,
+   "scenarios": 1,
+   "seconds": [
+    0.20693519999986165,
+    0.19907969999985653,
+    0.1923279000002367
+   ],
+   "best_seconds": 0.1923279000002367,
+   "ns_per_path": 1.9232790000023672,
+   "asset_steps_per_second": 519945364.14049613,
+   "price": 8.021782216089651,
+   "half_width": 0.0025861476093003498,
+   "speedup_vs_cpu": 6.85986952490194
+  },
+  {
+   "case": "European call, one exact step",
+   "device": "gpu",
+   "precision": "single",
+   "paths": 100000000,
+   "steps": 1,
+   "scenarios": 1,
+   "seconds": [
+    0.1253178000006301,
+    0.12531469999976252,
+    0.12535770000067714
+   ],
+   "best_seconds": 0.12531469999976252,
+   "ns_per_path": 1.2531469999976252,
+   "asset_steps_per_second": 797990977.9155159,
+   "price": 8.021786936309345,
+   "half_width": 0.0025861483365616305,
+   "speedup_vs_cpu": 10.528248481642711
+  },
+  {
+   "case": "Asian call, 12 dates, control variate",
+   "device": "cpu",
+   "precision": "double",
+   "paths": 16777216,
+   "steps": 12,
+   "scenarios": 1,
+   "seconds": [
+    1.7450067999998282,
+    1.7531914999999572,
+    1.782259200000226
+   ],
+   "best_seconds": 1.7450067999998282,
+   "ns_per_path": 104.01051044463087,
+   "asset_steps_per_second": 115372955.56671746,
+   "price": 6.156044471440272,
+   "half_width": 0.00011359199223935886,
+   "speedup_vs_cpu": null
+  },
+  {
+   "case": "Asian call, 12 dates, control variate",
+   "device": "gpu",
+   "precision": "double",
+   "paths": 16777216,
+   "steps": 12,
+   "scenarios": 1,
+   "seconds": [
+    0.44721130000016274,
+    0.31141200000001845,
+    0.3114308999993227
+   ],
+   "best_seconds": 0.31141200000001845,
+   "ns_per_path": 18.561601638795047,
+   "asset_steps_per_second": 646495934.6460254,
+   "price": 6.156044471440268,
+   "half_width": 0.00011359199223915639,
+   "speedup_vs_cpu": 5.603531013575986
+  },
+  {
+   "case": "Asian call, 12 dates, control variate",
+   "device": "gpu",
+   "precision": "single",
+   "paths": 16777216,
+   "steps": 12,
+   "scenarios": 1,
+   "seconds": [
+    0.18892789999972592,
+    0.18932440000025963,
+    0.18931930000053399
+   ],
+   "best_seconds": 0.18892789999972592,
+   "ns_per_path": 11.260980367644187,
+   "asset_steps_per_second": 1065626580.3001678,
+   "price": 6.15604412946971,
+   "half_width": 0.00011359198135160712,
+   "speedup_vs_cpu": 9.236363713365574
+  },
+  {
+   "case": "Worst-of autocall, 3 assets, 12 dates",
+   "device": "cpu",
+   "precision": "double",
+   "paths": 4194304,
+   "steps": 12,
+   "scenarios": 1,
+   "seconds": [
+    0.769735099999707,
+    0.783736599999429,
+    0.7934079000006022
+   ],
+   "best_seconds": 0.769735099999707,
+   "ns_per_path": 183.51914882652926,
+   "asset_steps_per_second": 196164815.66198224,
+   "price": 0.9584585297124497,
+   "half_width": 0.0002626581392382326,
+   "speedup_vs_cpu": null
+  },
+  {
+   "case": "Worst-of autocall, 3 assets, 12 dates",
+   "device": "gpu",
+   "precision": "double",
+   "paths": 4194304,
+   "steps": 12,
+   "scenarios": 1,
+   "seconds": [
+    0.2870709999997416,
+    0.15296110000053886,
+    0.1492380999998204
+   ],
+   "best_seconds": 0.1492380999998204,
+   "ns_per_path": 35.58113574977408,
+   "asset_steps_per_second": 1011772087.6919614,
+   "price": 0.9584585297124493,
+   "half_width": 0.0002626581392382335,
+   "speedup_vs_cpu": 5.157765342768592
+  },
+  {
+   "case": "Worst-of autocall, 3 assets, 12 dates",
+   "device": "gpu",
+   "precision": "single",
+   "paths": 4194304,
+   "steps": 12,
+   "scenarios": 1,
+   "seconds": [
+    0.11851930000011635,
+    0.11860200000046461,
+    0.1187528000000384
+   ],
+   "best_seconds": 0.11851930000011635,
+   "ns_per_path": 28.257203102139556,
+   "asset_steps_per_second": 1274011439.4858203,
+   "price": 0.9584584125455731,
+   "half_width": 0.0002626581200344433,
+   "speedup_vs_cpu": 6.49459708249164
+  },
+  {
+   "case": "Worst-of autocall, 3 assets, knock-in watched daily",
+   "device": "cpu",
+   "precision": "double",
+   "paths": 1048576,
+   "steps": 756,
+   "scenarios": 1,
+   "seconds": [
+    11.863808699999936,
+    11.996918300000289,
+    12.043942299999799
+   ],
+   "best_seconds": 11.863808699999936,
+   "ns_per_path": 11314.20965194696,
+   "asset_steps_per_second": 200455893.05566034,
+   "price": 0.917022586596297,
+   "half_width": 0.0005123436371906061,
+   "speedup_vs_cpu": null
+  },
+  {
+   "case": "Worst-of autocall, 3 assets, knock-in watched daily",
+   "device": "gpu",
+   "precision": "double",
+   "paths": 1048576,
+   "steps": 756,
+   "scenarios": 1,
+   "seconds": [
+    2.1666826000000583,
+    2.1614075999996203,
+    2.1617175999999745
+   ],
+   "best_seconds": 2.1614075999996203,
+   "ns_per_path": 2061.2789154049115,
+   "asset_steps_per_second": 1100287779.130793,
+   "price": 0.9170225865962952,
+   "half_width": 0.0005123436371906196,
+   "speedup_vs_cpu": 5.488927076966889
+  },
+  {
+   "case": "Worst-of autocall, 3 assets, knock-in watched daily",
+   "device": "gpu",
+   "precision": "single",
+   "paths": 1048576,
+   "steps": 756,
+   "scenarios": 1,
+   "seconds": [
+    1.737326600000415,
+    1.7371925999996165,
+    1.7372714000002816
+   ],
+   "best_seconds": 1.7371925999996165,
+   "ns_per_path": 1656.7159652706305,
+   "asset_steps_per_second": 1368973346.99706,
+   "price": 0.9170239177293311,
+   "half_width": 0.0005123440995335729,
+   "speedup_vs_cpu": 6.829299583709115
+  },
+  {
+   "case": "European call under Heston, 52 steps",
+   "device": "cpu",
+   "precision": "double",
+   "paths": 4194304,
+   "steps": 52,
+   "scenarios": 1,
+   "seconds": [
+    2.862580699999853,
+    2.89053100000001,
+    2.8951362000007066
+   ],
+   "best_seconds": 2.862580699999853,
+   "ns_per_path": 682.4924230575211,
+   "asset_steps_per_second": 76191322.04727405,
+   "price": 9.71813713114442,
+   "half_width": 0.01108443212267698,
+   "speedup_vs_cpu": null
+  },
+  {
+   "case": "European call under Heston, 52 steps",
+   "device": "gpu",
+   "precision": "double",
+   "paths": 4194304,
+   "steps": 52,
+   "scenarios": 1,
+   "seconds": [
+    0.9529089000006934,
+    0.7749828000005436,
+    0.7750488000001496
+   ],
+   "best_seconds": 0.7749828000005436,
+   "ns_per_path": 184.77029800428,
+   "asset_steps_per_second": 281430514.3286367,
+   "price": 9.718137131144434,
+   "half_width": 0.011084432122676987,
+   "speedup_vs_cpu": 3.6937344932014557
+  },
+  {
+   "case": "European call under Heston, 52 steps",
+   "device": "gpu",
+   "precision": "single",
+   "paths": 4194304,
+   "steps": 52,
+   "scenarios": 1,
+   "seconds": [
+    0.26614689999951224,
+    0.26629249999950844,
+    0.2662801999995281
+   ],
+   "best_seconds": 0.26614689999951224,
+   "ns_per_path": 63.45436573016936,
+   "asset_steps_per_second": 819486561.7461624,
+   "price": 9.718148103807469,
+   "half_width": 0.011084437236918336,
+   "speedup_vs_cpu": 10.755641715177218
+  },
+  {
+   "case": "Worst-of autocall with Greeks, 11 scenarios",
+   "device": "cpu",
+   "precision": "double",
+   "paths": 1048576,
+   "steps": 12,
+   "scenarios": 11,
+   "seconds": [
+    2.160431100000096,
+    2.18071719999989,
+    2.1967306999995344
+   ],
+   "best_seconds": 2.160431100000096,
+   "ns_per_path": 2060.3476524353946,
+   "asset_steps_per_second": 192200573.30223653,
+   "price": 0.9582594747101142,
+   "half_width": 0.0005253650740577884,
+   "speedup_vs_cpu": null
+  },
+  {
+   "case": "Worst-of autocall with Greeks, 11 scenarios",
+   "device": "gpu",
+   "precision": "double",
+   "paths": 1048576,
+   "steps": 12,
+   "scenarios": 11,
+   "seconds": [
+    0.4222668000002159,
+    0.4100989999997182,
+    0.41031199999997625
+   ],
+   "best_seconds": 0.4100989999997182,
+   "ns_per_path": 391.10088348361796,
+   "asset_steps_per_second": 1012526477.7536285,
+   "price": 0.9582594747101132,
+   "half_width": 0.0005253650740577916,
+   "speedup_vs_cpu": 5.268072099667594
+  },
+  {
+   "case": "Worst-of autocall with Greeks, 11 scenarios",
+   "device": "gpu",
+   "precision": "single",
+   "paths": 1048576,
+   "steps": 12,
+   "scenarios": 11,
+   "seconds": [
+    0.32509850000042206,
+    0.32506829999965703,
+    0.32512150000002293
+   ],
+   "best_seconds": 0.32506829999965703,
+   "ns_per_path": 310.0092887875147,
+   "asset_steps_per_second": 1277381079.6083102,
+   "price": 0.958259428145567,
+   "half_width": 0.0005253649111552913,
+   "speedup_vs_cpu": 6.646083607667606
+  }
+ ]
+}
