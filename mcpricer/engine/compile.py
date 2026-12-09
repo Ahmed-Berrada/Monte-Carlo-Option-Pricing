@@ -20,6 +20,17 @@ _KERNELS = Path(__file__).resolve().parent.parent / "kernels"
 _REAL = {"double": "double", "single": "float"}
 
 
+def import_cupy():
+    """CuPy, without its warning that no CUDA_PATH is set: the runtime comes from PyPI wheels, there is none."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="CUDA path could not be detected")
+        import cupy
+
+    return cupy
+
+
 class CompilerNotFound(RuntimeError):
     """No host C++ compiler: the CPU engine cannot be built."""
 
@@ -33,8 +44,7 @@ def source(entry: str) -> str:
 @cache
 def gpu_module(precision: str = "double"):
     """The compiled CUDA module. CuPy caches the binary on disk, so only the first call pays for NVRTC."""
-    import cupy as cp
-
+    cp = import_cupy()
     return cp.RawModule(code=source("kernel.cu"), options=("-std=c++14", f"-DMC_REAL={_REAL[precision]}"))
 
 
