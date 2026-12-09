@@ -1,12 +1,28 @@
 [project]
 name = "mcpricer"
-version = "0.1.0"
-description = "Monte Carlo pricing of European options on CPU and GPU, checked against Black-Scholes"
+version = "0.2.0"
+description = "Monte Carlo pricing of equity derivatives on the GPU and the CPU, checked against independent references"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Ahmed Berrada" }]
+keywords = ["monte carlo", "option pricing", "gpu", "cuda", "heston", "local volatility", "autocallable", "quantitative finance"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: C++",
+    "Environment :: GPU :: NVIDIA CUDA :: 12",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
 dependencies = ["numpy>=1.26"]
+
+[project.urls]
+Repository = "https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing"
+Issues = "https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing/issues"
 
 [project.scripts]
 mcpricer = "mcpricer.__main__:main"
