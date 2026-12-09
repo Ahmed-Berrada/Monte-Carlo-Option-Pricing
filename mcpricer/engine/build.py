@@ -23,7 +23,8 @@ class Grid:
     times: tuple[float, ...]
     """End time of every step; the first step starts at 0."""
     bridge: bool
-    """Barrier crossings between grid dates are accounted for exactly (single asset, Black-Scholes)."""
+    """What happens between grid dates is accounted for exactly: barrier crossings by their probability, a
+    lookback's extremum by sampling it (single asset, Black-Scholes)."""
     monitor_bias: bool
     """Continuous monitoring is approximated by monitoring at the grid dates."""
 
@@ -36,7 +37,8 @@ def default_steps_per_year(model: Model, spec: ProductSpec) -> int:
 
 def time_grid(spec: ProductSpec, model: Model, steps_per_year: int | None) -> Grid:
     exact = isinstance(model, BlackScholes)
-    bridge = spec.barrier_type != Bar.NONE and spec.continuous and exact and model.n_assets == 1
+    watched = spec.barrier_type != Bar.NONE or spec.payoff == Pay.LOOKBACK
+    bridge = watched and spec.continuous and exact and model.n_assets == 1
     needs_fine = not exact or (spec.continuous and not bridge)
     points = {spec.maturity, *spec.monitor_times, *spec.average_times, *spec.obs_times}
     if needs_fine:
@@ -260,7 +262,7 @@ def build(
 
     sp = np.concatenate([scenario_block(m, spec, grid, off) for m in models])
     expectations = tuple(control_expectation(ctrl, spec, m) for m in models)
-    draws = 2 * n if model_id == layout.Model.HESTON else n
+    draws = 2 * n if model_id == layout.Model.HESTON else n + int(spec.payoff == Pay.LOOKBACK and grid.bridge)
     return Plan(ip, gp, sflag, sobs, sp, grid, len(models), n_aux, ctrl, expectations, draws)
 
 
