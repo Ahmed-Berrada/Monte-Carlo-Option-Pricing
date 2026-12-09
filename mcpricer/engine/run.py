@@ -72,7 +72,8 @@ class _Runner:
             from .compile import gpu_module
 
             self.cp = cp
-            self.kernel = gpu_module(precision).get_function("mc_kernel")
+            self.module = gpu_module(precision)
+            self.kernel = self.module.get_function("mc_kernel")
             self.args = tuple(cp.asarray(a) for a in (plan.ip, plan.gp, plan.sflag, plan.sobs, plan.sp, dirs))
         else:
             from .compile import host_library
@@ -104,6 +105,29 @@ class _Runner:
                             self.cpu_threads)  # fmt: skip
             sums, diag = out.sum(axis=0), aux.sum(axis=0)
         return sums.reshape(plan.n_scen, layout.OUT_SIZE), diag
+
+    def store(self, n_samples: int, offset: int, seed: int):
+        """Levels at every observation date for `n_samples` paths of the base scenario: (array, array module).
+
+        The array has shape (n_samples, n_obs) and stays on the device that produced it.
+        """
+        lo, hi = seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF
+        n_obs = int(self.plan.ip[layout.IP.N_OBS])
+        if self.device == "gpu":
+            cp = self.cp
+            levels, payoff = cp.empty((n_samples, n_obs)), cp.empty(n_samples)
+            kernel = self.module.get_function("mc_store")
+            block = 256
+            kernel(
+                ((n_samples + block - 1) // block,), (block,),
+                (*self.args, np.int64(n_samples), np.int64(offset), np.uint32(lo), np.uint32(hi), levels, payoff),
+            )  # fmt: skip
+            return levels, cp
+        levels, payoff = np.empty((n_samples, n_obs)), np.empty(n_samples)
+        pointers = [a.ctypes.data for a in self.args]
+        self.lib.mc_store(*pointers, n_samples, offset, lo, hi, levels.ctypes.data, payoff.ctypes.data,
+                          self.cpu_threads)  # fmt: skip
+        return levels, np
 
 
 def _greek_models(model: Model) -> tuple[list[Model], dict]:
