@@ -45,9 +45,9 @@ def sobol_directions() -> np.ndarray:
 
 def gpu_available() -> bool:
     try:
-        import cupy as cp
+        from .compile import import_cupy
 
-        return cp.cuda.runtime.getDeviceCount() > 0
+        return import_cupy().cuda.runtime.getDeviceCount() > 0
     except Exception:  # noqa: BLE001 - no CuPy, no driver, no device: all mean "no"
         return False
 
