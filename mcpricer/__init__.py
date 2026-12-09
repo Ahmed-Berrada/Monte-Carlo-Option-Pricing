@@ -22,11 +22,12 @@ from .products import (
     WorstOf,
 )
 from .result import GreekEstimates, Result
+from .risk import RiskGrid, risk_grid
 
 __all__ = [
     "American", "Asian", "Autocall", "Barrier", "Basket", "BestOf", "BlackScholes", "Bump", "Curve", "Digital",
     "Estimate",
     "European", "Forward", "GreekEstimates", "Heston", "LocalVol", "LocalVolSurface", "Lookback", "Option",
-    "Result", "Single", "WorstOf", "black_scholes_price", "price", "price_american", "price_loop",
-    "price_numpy",
+    "Result", "RiskGrid", "Single", "WorstOf", "black_scholes_price", "price", "price_american", "price_loop",
+    "price_numpy", "risk_grid",
 ]  # fmt: skip

@@ -146,3 +146,14 @@ def test_bad_arguments_are_refused(kwargs, message):
 def test_a_barrier_already_touched_is_handled(device):
     out = price(Barrier(100, 1.0, 95, "up-and-out", rebate=2.0), MODEL, paths=1000, seed=1, device=device)
     assert out.price == pytest.approx(2.0 * MODEL.rate.discount(1.0))
+
+
+def test_risk_grid_reprices_every_cell_on_the_same_paths(device):
+    from mcpricer import risk_grid
+
+    grid = risk_grid(CALL, MODEL, [-0.1, 0.0, 0.1], [-0.05, 0.0, 0.05], paths=1 << 17, seed=3, device=device)
+    assert grid.price.shape == (3, 3) and grid.meta["scenarios"] == 10
+    assert grid.pnl[1, 1] == pytest.approx(0.0, abs=1e-12) and grid.pnl_error[1, 1] == pytest.approx(0.0, abs=1e-9)
+    assert np.all(np.diff(grid.price, axis=0) > 0) and np.all(np.diff(grid.price, axis=1) > 0)  # a call
+    exact = an.european_price(110, 105, 1.0, 0.05, 0.01, 0.25) - EXACT
+    assert abs(grid.pnl[2, 2] - exact) < 4 * grid.pnl_error[2, 2]
