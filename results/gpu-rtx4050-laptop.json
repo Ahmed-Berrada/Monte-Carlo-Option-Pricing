@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-09T09:22:38+00:00",
+  "machine": {
+    "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.5",
+    "numpy": "2.3.5",
+    "cupy": "14.2.0",
+    "numba": "0.68.1"
+  },
+  "contract": {
+    "spot": 100.0,
+    "strike": 105.0,
+    "rate": 0.05,
+    "volatility": 0.2,
+    "maturity": 1.0,
+    "kind": "call"
+  },
+  "black_scholes": 8.021352235143176,
+  "seed": 42,
+  "antithetic": false,
+  "repeats": 3,
+  "results": {
+    "python_loop": {
+      "paths": 1000000,
+      "warm_up_seconds": 0.6523323000001255,
+      "seconds": [
+        0.7230782999999974,
+        0.7178401000001031,
+        0.7290337999997973
+      ],
+      "best_seconds": 0.7178401000001031,
+      "ns_per_path": 717.8401000001031,
+      "price": 8.02477725380721,
+      "ci95_half_width": 0.02588128231888584,
+      "error_vs_exact": 0.0034250186640338853,
+      "inside_ci95": true
+    },
+    "numpy": {
+      "paths": 100000000,
+      "warm_up_seconds": 0.032204600000113714,
+      "seconds": [
+        3.312327500000265,
+        3.0774812999998176,
+        2.9550449999997
+      ],
+      "best_seconds": 2.9550449999997,
+      "ns_per_path": 29.550449999997,
+      "price": 8.02322132418632,
+      "ci95_half_width": 0.002586320525714685,
+      "error_vs_exact": 0.0018690890431436458,
+      "inside_ci95": true
+    },
+    "numba_cuda": {
+      "paths": 100000000,
+      "warm_up_seconds": 2.6042036999997435,
+      "seconds": [
+        0.23120550000021467,
+        0.08602450000034878,
+        0.08362450000004173
+      ],
+      "best_seconds": 0.08362450000004173,
+      "ns_per_path": 0.8362450000004173,
+      "price": 8.024248112382667,
+      "ci95_half_width": 0.0025860287254390528,
+      "error_vs_exact": 0.002895877239490474,
+      "inside_ci95": false
+    },
+    "cupy": {
+      "paths": 100000000,
+      "warm_up_seconds": 0.28735690000030445,
+      "seconds": [
+        0.13508509999974194,
+        0.13490300000012212,
+        0.1352294999996957
+      ],
+      "best_seconds": 0.13490300000012212,
+      "ns_per_path": 1.3490300000012212,
+      "price": 8.021988847351594,
+      "ci95_half_width": 0.0025860502608582685,
+      "error_vs_exact": 0.0006366122084173753,
+      "inside_ci95": true
+    }
+  }
+}

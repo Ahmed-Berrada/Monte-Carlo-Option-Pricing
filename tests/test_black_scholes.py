@@ -32,9 +32,7 @@ def test_price_bounds():
         assert max(option.spot - strike * exp(-option.rate * option.maturity), 0.0) <= price <= option.spot
 
 
-@pytest.mark.parametrize(
-    "field,value", [("spot", 0.0), ("strike", -1.0), ("volatility", 0.0), ("maturity", 0.0)]
-)
+@pytest.mark.parametrize("field,value", [("spot", 0.0), ("strike", -1.0), ("volatility", 0.0), ("maturity", 0.0)])
 def test_rejects_invalid_contracts(field, value):
     with pytest.raises(ValueError):
         replace(ATM, **{field: value})

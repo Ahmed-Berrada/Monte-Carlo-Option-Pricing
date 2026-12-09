@@ -16,9 +16,7 @@ def test_numpy_estimate_brackets_the_exact_price(option, antithetic):
     # Fixed seeds make this deterministic. Over 20 seeds a correct 95 % interval misses about once;
     # a biased estimator (wrong drift, wrong discount) misses nearly every time.
     exact = black_scholes_price(option)
-    hits = sum(
-        price_numpy(option, 200_000, seed, antithetic=antithetic).contains(exact) for seed in range(20)
-    )
+    hits = sum(price_numpy(option, 200_000, seed, antithetic=antithetic).contains(exact) for seed in range(20))
     assert hits >= 17
 
 

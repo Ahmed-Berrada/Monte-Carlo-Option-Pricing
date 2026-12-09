@@ -24,6 +24,8 @@ from .estimate import Estimate
 from .gpu import cuda_device_name
 from .option import Option
 
+_WINDOWS_CPU_KEY = "HARDWARE/DESCRIPTION/System/CentralProcessor/0".replace("/", chr(92))
+
 NOTEBOOK_CONTRACT = Option(spot=100.0, strike=105.0, rate=0.05, volatility=0.2, maturity=1.0)
 
 
@@ -34,6 +36,14 @@ def cpu_model() -> str:
                 return line.split(":", 1)[1].strip()
     except OSError:
         pass
+    if sys.platform == "win32":
+        try:
+            import winreg
+
+            key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _WINDOWS_CPU_KEY)
+            return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
+        except OSError:
+            pass
     return platform.processor() or platform.machine()
 
 
@@ -80,8 +90,12 @@ def backends(option: Option, seed: int, antithetic: bool) -> dict[str, Callable[
     if cuda_device_name() is None:
         return found
     try:
+        from numba import cuda
+
         from .gpu import price_numba_cuda
 
+        if not cuda.is_available():
+            raise ImportError("Numba is installed but cannot reach the CUDA device")
         found["numba_cuda"] = lambda n: price_numba_cuda(option, n, seed, antithetic=antithetic)
     except ImportError:
         pass
@@ -97,18 +111,12 @@ def backends(option: Option, seed: int, antithetic: bool) -> dict[str, Callable[
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--paths", type=int, default=100_000_000, help="paths per timed run (default: 100 M)")
-    parser.add_argument(
-        "--loop-paths", type=int, default=1_000_000, help="paths for the Python loop (default: 1 M)"
-    )
+    parser.add_argument("--loop-paths", type=int, default=1_000_000, help="paths for the Python loop (default: 1 M)")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument(
-        "--antithetic", action="store_true", help="use antithetic variates (not for the loop)"
-    )
+    parser.add_argument("--antithetic", action="store_true", help="use antithetic variates (not for the loop)")
     parser.add_argument("--out", type=Path, default=Path("bench-result.json"))
     args = parser.parse_args(argv)
 

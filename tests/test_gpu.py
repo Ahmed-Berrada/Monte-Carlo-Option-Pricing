@@ -46,8 +46,7 @@ def test_numba_kernel_brackets_the_exact_price(kind, antithetic):
     # Small on purpose: the simulator runs the kernel in the Python interpreter.
     seeds = range(1, 6)
     hits = sum(
-        price_numba_cuda(option, 6_000, seed, antithetic=antithetic, threads=16).contains(exact)
-        for seed in seeds
+        price_numba_cuda(option, 6_000, seed, antithetic=antithetic, threads=16).contains(exact) for seed in seeds
     )
     assert hits >= 4
 
