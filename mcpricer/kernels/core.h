@@ -155,6 +155,14 @@ MC_FN void draw_normals(const Rng* rng, int step, int nd, real sign, real* z) {
     }
 }
 
+// Normals drawn per step: one per asset, two with Heston (price and variance), plus one when the extremum of a
+// lookback is sampled between dates.
+MC_FN int draws_per_step(const int* ip) {
+    int n = ip[IP_N_ASSETS];
+    if (ip[IP_MODEL] == MODEL_HESTON) return 2 * n;
+    return n + ((ip[IP_PAYOFF] == PAY_LOOKBACK && ip[IP_BAR_BRIDGE]) ? 1 : 0);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Models. Each advances the log-prices x[i] over one step.
 // ---------------------------------------------------------------------------------------------------------------
@@ -227,7 +235,7 @@ MC_FN void simulate_path(const int* ip, const double* gp, const int* sflag, cons
     const int payoff = ip[IP_PAYOFF];
     const int bar = ip[IP_BAR_TYPE];
     const int bridge = ip[IP_BAR_BRIDGE];
-    const int nd = model == MODEL_HESTON ? 2 * n : n;
+    const int nd = draws_per_step(ip);
 
     const double* spot = sp + ip[IP_OFF_SPOT];
     const double* ref = sp + ip[IP_OFF_REF];
@@ -322,8 +330,18 @@ MC_FN void simulate_path(const int* ip, const double* gp, const int* sflag, cons
                     survive *= R(1) - touch;
                 }
             }
-            run_max = fmax(run_max, level);
-            run_min = fmin(run_min, level);
+            if (payoff == PAY_LOOKBACK && bridge) {
+                // Exact extremum of the Brownian bridge between the two levels, from one extra uniform:
+                // only one of the two extrema enters a payoff, so their joint law is not needed.
+                real a = log(prev), b = log(level);
+                real u = (real)norm_cdf((double)z[n]);
+                real spread = sqrt((b - a) * (b - a) - R(2) * step_var * log(u));
+                run_max = fmax(run_max, exp(R(0.5) * (a + b + spread)));
+                run_min = fmin(run_min, exp(R(0.5) * (a + b - spread)));
+            } else {
+                run_max = fmax(run_max, level);
+                run_min = fmin(run_min, level);
+            }
             if (level <= ki_barrier) ki = 1;
         }
         if (flag & SF_AVERAGE) {
@@ -435,7 +453,7 @@ MC_FN void run_thread(const int* ip, const double* gp, const int* sflag, const i
     rng.k1 = seed_hi;
     rng.mode = ip[IP_RNG];
     rng.dirs = dirs;
-    rng.draws_per_step = ip[IP_MODEL] == MODEL_HESTON ? 2 * ip[IP_N_ASSETS] : ip[IP_N_ASSETS];
+    rng.draws_per_step = draws_per_step(ip);
     for (long long p = thread; p < n_samples; p += n_threads) {
         rng.path = (u64)(path_offset + p);
         double y0 = 0.0, y_prev = 0.0;
@@ -466,7 +484,7 @@ MC_FN void store_path(const int* ip, const double* gp, const int* sflag, const i
     rng.k1 = seed_hi;
     rng.mode = ip[IP_RNG];
     rng.dirs = dirs;
-    rng.draws_per_step = ip[IP_MODEL] == MODEL_HESTON ? 2 * ip[IP_N_ASSETS] : ip[IP_N_ASSETS];
+    rng.draws_per_step = draws_per_step(ip);
     double y, c;
     simulate_path(ip, gp, sflag, sobs, sp, &rng, R(1), &y, &c, 0, store + p * ip[IP_N_OBS]);
     payoff[p] = y;
