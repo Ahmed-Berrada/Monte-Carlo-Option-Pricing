@@ -1,0 +1,145 @@
+{
+  "default": {
+    "product": {
+      "type": "european",
+      "underlying": "single",
+      "kind": "call",
+      "strike": 100,
+      "maturity": 1,
+      "cash": 1,
+      "barrier": 120,
+      "direction": "up-and-out",
+      "rebate": 0,
+      "monitoring": "continuous",
+      "observations": 12,
+      "average": "arithmetic",
+      "floating": true,
+      "autocall_barrier": 1,
+      "coupon_barrier": 0.7,
+      "coupon": 0.02,
+      "ki_barrier": 0.6,
+      "memory": true,
+      "ki_monitoring": "maturity",
+      "first_call": 1,
+      "exercise": 50
+    },
+    "model": {
+      "type": "black_scholes",
+      "spot": "100",
+      "vol": "0.2",
+      "rate": 0.03,
+      "dividend": 0.01,
+      "correlation": 0.5,
+      "v0": 0.04,
+      "kappa": 1.5,
+      "theta": 0.06,
+      "xi": 0.5,
+      "rho": -0.7
+    },
+    "settings": {
+      "paths": 1048576,
+      "seed": 42,
+      "device": "auto",
+      "antithetic": false,
+      "rng": "philox",
+      "precision": "double",
+      "greeks": true
+    }
+  },
+  "presets": [
+    {
+      "id": "european",
+      "label": "European call",
+      "ticket": {}
+    },
+    {
+      "id": "barrier",
+      "label": "Up-and-out call",
+      "ticket": {
+        "product": {
+          "type": "barrier",
+          "strike": 95
+        }
+      }
+    },
+    {
+      "id": "asian",
+      "label": "Asian call",
+      "ticket": {
+        "product": {
+          "type": "asian"
+        }
+      }
+    },
+    {
+      "id": "lookback",
+      "label": "Lookback",
+      "ticket": {
+        "product": {
+          "type": "lookback"
+        }
+      }
+    },
+    {
+      "id": "autocall",
+      "label": "Worst-of autocall",
+      "ticket": {
+        "product": {
+          "type": "autocall",
+          "underlying": "worst",
+          "maturity": 3,
+          "observations": 12,
+          "first_call": 4,
+          "coupon": 0.025
+        },
+        "model": {
+          "spot": "100, 80, 120",
+          "vol": "0.25, 0.30, 0.20",
+          "dividend": 0.02,
+          "correlation": 0.55
+        }
+      }
+    },
+    {
+      "id": "heston",
+      "label": "Put under Heston",
+      "ticket": {
+        "model": {
+          "type": "heston"
+        },
+        "product": {
+          "strike": 90,
+          "kind": "put"
+        }
+      }
+    },
+    {
+      "id": "localvol",
+      "label": "Barrier under local vol",
+      "ticket": {
+        "model": {
+          "type": "local_vol"
+        },
+        "product": {
+          "type": "barrier",
+          "strike": 95,
+          "barrier": 125
+        }
+      }
+    },
+    {
+      "id": "american",
+      "label": "American put",
+      "ticket": {
+        "product": {
+          "type": "american",
+          "kind": "put"
+        },
+        "settings": {
+          "greeks": false,
+          "paths": 262144
+        }
+      }
+    }
+  ]
+}
