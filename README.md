@@ -13,7 +13,7 @@ exists, an independent reference to be judged against. Right first, then fast.
 - **One C++ core, compiled for the GPU and for the CPU.** Same seed, same paths on both: the two builds are tested
   against each other.
 - **Greeks and risk grids on common random numbers**, each number with its own standard error.
-- **Checked:** 42 of 42 recorded validation checks pass, 219 automated tests.
+- **Checked:** 42 of 42 recorded validation checks pass, 220 automated tests.
 - **An interface** to price a ticket, watch it converge and read its risk.
 
 It is a study tool, not a trading system. What it assumes and where it stops is in the

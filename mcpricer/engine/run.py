@@ -212,6 +212,8 @@ def price(
     if paths < 2:
         raise ValueError("paths must be at least 2")
 
+    if hasattr(product, "exercise"):
+        raise ValueError("early exercise needs its own method: use price_american for this product")
     spec = product.spec()
     spec = ProductSpec(**{**spec.__dict__, "underlying": resolve_underlying(spec.underlying, model.spot)})
     models: list[Model] = [model]
