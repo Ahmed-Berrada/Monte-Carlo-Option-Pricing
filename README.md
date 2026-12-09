@@ -55,7 +55,24 @@ The loop here takes 688 ns per path against 2,948 ns in the notebook, on a diffe
 called NumPy's global generator and `np.exp` on a scalar at every iteration. A baseline that slow inflates every
 speedup measured against it, which is why the table above also gives the ratio against NumPy.
 
-**There is no GPU run with a recorded device yet.** If you have a CUDA GPU, the command below produces one.
+### A recorded GPU run
+
+`python -m mcpricer.bench` on a laptop: AMD Ryzen 7 7735HS with Radeon Graphics, NVIDIA GeForce RTX 4050 Laptop GPU (6 GB), Windows 11, Python 3.13.5,
+NumPy 2.3.5, CuPy 14.2.0, Numba 0.68.1. Best of 3 after a warm-up, float64 throughout.
+Full record: [results/gpu-rtx4050-laptop.json](results/gpu-rtx4050-laptop.json).
+
+| Backend | Paths | Best time | Per path | vs NumPy | Price ± 95 % interval | Exact price inside |
+|---|---|---|---|---|---|---|
+| Python loop | 1,000,000 | 0.718 s | 717.84 ns | 0.0× | 8.0248 ± 0.0259 | yes |
+| NumPy, chunked | 100,000,000 | 2.955 s | 29.55 ns | 1.0× | 8.0232 ± 0.0026 | yes |
+| Numba CUDA kernel | 100,000,000 | 0.084 s | 0.84 ns | 35.3× | 8.0242 ± 0.0026 | no |
+| CuPy | 100,000,000 | 0.135 s | 1.35 ns | 21.9× | 8.0220 ± 0.0026 | yes |
+
+- **The NumPy baseline is single-threaded.** A multi-threaded CPU baseline is the fair opponent and is not measured yet.
+- **One interval misses the exact price** (the Numba kernel, by 1.08 half-widths). A 95 % interval does that one time
+  in twenty. Over 40 seeds at 100 M paths each, both GPU backends cover the exact price 38 times out of 40, with a
+  mean standardised error of -0.05 (Numba) and 0.06 (CuPy): no bias.
+- **The GPU was shared with the desktop** (3.6 GB of its 6 GB in use by other programs during the run).
 
 ## Use it
 
@@ -123,7 +140,7 @@ docs/theory.md       the maths
 
 ## What comes next
 
-- A GPU run recorded with `mcpricer.bench`: device name, warm-up separated from the timings.
+- A multi-threaded CPU baseline, so the GPU is compared with a CPU that is trying.
 - Control variates and Sobol sequences, each measured against plain sampling at equal cost.
 - Path-dependent options (Asian, barrier), where there is no closed form and the simulation earns its keep.
 
