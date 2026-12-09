@@ -13,14 +13,19 @@ dependencies = ["numpy>=1.26"]
 # libraries from PyPI, so no system-wide CUDA toolkit is needed, only an NVIDIA driver.
 # numba-cuda 0.30 still calls np.row_stack, removed in NumPy 2.4: hence the upper bound on NumPy here.
 gpu = ["cupy-cuda12x[ctk]>=14", "numba>=0.59", "numba-cuda[cu12]>=0.30", "numpy<2.4"]
-dev = ["pytest>=8", "ruff>=0.6"]
+calibration = ["scipy>=1.11"]
+# ziglang is a C++ compiler shipped as a wheel: with it the CPU engine builds on a machine that has none.
+dev = ["pytest>=8", "ruff>=0.6", "scipy>=1.11", "ziglang>=0.13"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["mcpricer"]
+packages = ["mcpricer", "mcpricer.engine"]
+
+[tool.setuptools.package-data]
+mcpricer = ["kernels/*", "data/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
