@@ -1,33 +1,64 @@
 [project]
 name = "mcpricer"
-version = "0.1.0"
-description = "Monte Carlo pricing of European options on CPU and GPU, checked against Black-Scholes"
+version = "0.2.0"
+description = "Monte Carlo pricing of equity derivatives on the GPU and the CPU, checked against independent references"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Ahmed Berrada" }]
+keywords = ["monte carlo", "option pricing", "gpu", "cuda", "heston", "local volatility", "autocallable", "quantitative finance"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: C++",
+    "Environment :: GPU :: NVIDIA CUDA :: 12",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
 dependencies = ["numpy>=1.26"]
 
+[project.urls]
+Repository = "https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing"
+Issues = "https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing/issues"
+
+[project.scripts]
+mcpricer = "mcpricer.__main__:main"
+
 [project.optional-dependencies]
-# CuPy must match the installed CUDA toolkit: cupy-cuda12x for CUDA 12, cupy-cuda11x for CUDA 11.
-gpu = ["cupy-cuda12x", "numba>=0.59"]
-dev = ["pytest>=8", "ruff>=0.6"]
+# CuPy must match the CUDA major version: cupy-cuda12x for CUDA 12. The [ctk] extra pulls the CUDA runtime
+# libraries from PyPI, so no system-wide CUDA toolkit is needed, only an NVIDIA driver.
+# numba-cuda 0.30 still calls np.row_stack, removed in NumPy 2.4: hence the upper bound on NumPy here.
+gpu = ["cupy-cuda12x[ctk]>=14", "numba>=0.59", "numba-cuda[cu12]>=0.30", "numpy<2.4"]
+calibration = ["scipy>=1.11"]
+service = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27", "scipy>=1.11"]
+# ziglang is a C++ compiler shipped as a wheel: with it the CPU engine builds on a machine that has none.
+dev = ["pytest>=8", "ruff>=0.6", "scipy>=1.11", "ziglang>=0.13", "fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["mcpricer"]
+packages = ["mcpricer", "mcpricer.engine", "mcpricer.service"]
+
+[tool.setuptools.package-data]
+mcpricer = ["kernels/*", "data/*", "webui/*", "webui/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["gpu: needs a CUDA device"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 # The notebook is kept as the record of the original measurement; the package is what gets linted.
 extend-exclude = ["*.ipynb"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# The validation matrix reads better with one case per line.
+"tools/validate.py" = ["E501"]

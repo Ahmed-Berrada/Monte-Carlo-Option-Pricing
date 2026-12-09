@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mcpricer: Monte Carlo pricing on the GPU, checked against references</title>
+<meta name="description" content="Prices equity derivatives by Monte Carlo on a GPU. Every price comes with its error and, where one exists, an independent reference.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400..700&family=Martian+Mono:wght@300..600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip-link" href="#pricer">Skip to the pricer</a>
+<header class="top">
+  <a class="wordmark" href="#top">mcpricer</a>
+  <nav aria-label="Sections">
+    <a class="link link-tap" href="#pricer">Pricer</a>
+    <a class="link link-tap" href="#risk">Risk grid</a>
+    <a class="link link-tap" href="#calibration">Calibration</a>
+    <a class="link link-tap" href="#validation">Validation</a>
+    <a class="link link-tap" href="#benchmarks">Benchmarks</a>
+    <a class="link link-tap" href="https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+<section class="hero">
+  <h1>Right first. Then fast.</h1>
+  <p class="lede">A Monte Carlo pricer for equity derivatives that runs on a GPU. Every price comes with its error and,
+  where one exists, an independent reference to be judged against.</p>
+  <p class="status" id="status" role="status">Looking for the pricing service.</p>
+</section>
+
+<section id="pricer" aria-labelledby="pricer-title">
+  <h2 id="pricer-title">Pricer</h2>
+  <div class="presets" id="presets" role="group" aria-label="Examples"></div>
+  <div class="bench">
+    <form class="ticket sheet" id="ticket" autocomplete="off">
+      <fieldset>
+        <legend>Product</legend>
+        <div class="fields" id="product-fields"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Market</legend>
+        <div class="fields" id="model-fields"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Simulation</legend>
+        <div class="fields" id="settings-fields"></div>
+      </fieldset>
+      <div class="actions">
+        <button class="demo-button" type="submit" id="run">Price</button>
+        <span class="note" id="ticket-note"></span>
+      </div>
+    </form>
+
+    <div class="result" id="result" aria-live="polite">
+      <div class="sheet readout" id="readout">
+        <p class="empty">Choose an example or fill in the ticket, then press Price.</p>
+      </div>
+      <figure class="sheet instrument">
+        <figcaption>Convergence: the running estimate and its 95% interval as paths accumulate. <span id="conv-note"></span></figcaption>
+        <canvas id="convergence" height="220" role="img" aria-label="Running estimate with its confidence interval against the number of paths"></canvas>
+      </figure>
+      <figure class="sheet instrument">
+        <figcaption>Paths: <span id="paths-note">simulated levels of the underlying, with the product's dates and barriers.</span></figcaption>
+        <canvas id="paths" height="300" role="img" aria-label="Sample of simulated paths with the distribution of their final level"></canvas>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="risk" aria-labelledby="risk-title">
+  <h2 id="risk-title">Risk grid</h2>
+  <p class="prose">The ticket above, repriced under every combination of a spot move and a volatility move. All cells
+  use the same random paths, so the profit and loss of a cell is known far more precisely than either of its two prices.</p>
+  <div class="actions">
+    <button class="demo-button" type="button" id="run-grid">Run the grid</button>
+    <span class="note" id="grid-note"></span>
+  </div>
+  <figure class="sheet instrument">
+    <figcaption id="grid-caption">Profit and loss against the unmoved market. Hover or use the arrow keys to read a cell.</figcaption>
+    <canvas id="grid" height="420" tabindex="0" role="img" aria-label="Heat map of profit and loss by spot move and volatility move"></canvas>
+    <p class="cell-readout tabular" id="grid-readout">&nbsp;</p>
+  </figure>
+</section>
+
+<section id="calibration" aria-labelledby="calibration-title">
+  <h2 id="calibration-title">Calibration</h2>
+  <p class="prose" id="calibration-intro">A Heston model and an SVI surface fitted to forty quoted volatilities.
+  <strong>The quotes are synthetic:</strong> they were generated from known Heston parameters, with noise inside a bid-ask spread,
+  so the fit can be judged against the truth.</p>
+  <div class="smiles" id="smiles"></div>
+  <div class="scroll-x" tabindex="0" aria-label="Fitted Heston parameters"><table class="tabular" id="calibration-table"></table></div>
+</section>
+
+<section id="validation" aria-labelledby="validation-title">
+  <h2 id="validation-title">Validation</h2>
+  <p class="prose" id="validation-intro">Each product is priced by simulation and compared with a reference that shares no code with it.</p>
+  <div class="scroll-x" tabindex="0" aria-label="Validation results"><table class="tabular" id="validation-table"></table></div>
+</section>
+
+<section id="benchmarks" aria-labelledby="benchmarks-title">
+  <h2 id="benchmarks-title">Benchmarks</h2>
+  <p class="prose" id="benchmarks-intro"></p>
+  <div class="scroll-x" tabindex="0" aria-label="Benchmark results"><table class="tabular" id="benchmarks-table"></table></div>
+</section>
+</main>
+
+<footer>
+  <p>Built by <a class="link" href="https://www.ahmedberrada.com">Ahmed Berrada</a>. Source, tests and the model's stated limits are on
+  <a class="link" href="https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing">GitHub</a>.
+  This is a study tool: it is not connected to market data and is not investment advice.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
