@@ -1,5 +1,6 @@
 """Monte Carlo pricing of equity derivatives on the GPU and the CPU, checked against independent references."""
 
+from .american import American, price_american
 from .black_scholes import black_scholes_price
 from .cpu import price_loop, price_numpy
 from .curves import Curve
@@ -23,7 +24,9 @@ from .products import (
 from .result import GreekEstimates, Result
 
 __all__ = [
-    "Asian", "Autocall", "Barrier", "Basket", "BestOf", "BlackScholes", "Bump", "Curve", "Digital", "Estimate",
+    "American", "Asian", "Autocall", "Barrier", "Basket", "BestOf", "BlackScholes", "Bump", "Curve", "Digital",
+    "Estimate",
     "European", "Forward", "GreekEstimates", "Heston", "LocalVol", "LocalVolSurface", "Lookback", "Option",
-    "Result", "Single", "WorstOf", "black_scholes_price", "price", "price_loop", "price_numpy",
+    "Result", "Single", "WorstOf", "black_scholes_price", "price", "price_american", "price_loop",
+    "price_numpy",
 ]  # fmt: skip
