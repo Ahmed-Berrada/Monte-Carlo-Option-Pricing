@@ -27,7 +27,7 @@ testpaths = ["tests"]
 markers = ["gpu: needs a CUDA device"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 # The notebook is kept as the record of the original measurement; the package is what gets linted.
 extend-exclude = ["*.ipynb"]
 

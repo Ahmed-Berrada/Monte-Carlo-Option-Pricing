@@ -111,18 +111,12 @@ def backends(option: Option, seed: int, antithetic: bool) -> dict[str, Callable[
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--paths", type=int, default=100_000_000, help="paths per timed run (default: 100 M)")
-    parser.add_argument(
-        "--loop-paths", type=int, default=1_000_000, help="paths for the Python loop (default: 1 M)"
-    )
+    parser.add_argument("--loop-paths", type=int, default=1_000_000, help="paths for the Python loop (default: 1 M)")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument(
-        "--antithetic", action="store_true", help="use antithetic variates (not for the loop)"
-    )
+    parser.add_argument("--antithetic", action="store_true", help="use antithetic variates (not for the loop)")
     parser.add_argument("--out", type=Path, default=Path("bench-result.json"))
     args = parser.parse_args(argv)
 
