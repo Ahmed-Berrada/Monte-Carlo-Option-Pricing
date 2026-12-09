@@ -8,24 +8,28 @@ license = { text = "MIT" }
 authors = [{ name = "Ahmed Berrada" }]
 dependencies = ["numpy>=1.26"]
 
+[project.scripts]
+mcpricer = "mcpricer.__main__:main"
+
 [project.optional-dependencies]
 # CuPy must match the CUDA major version: cupy-cuda12x for CUDA 12. The [ctk] extra pulls the CUDA runtime
 # libraries from PyPI, so no system-wide CUDA toolkit is needed, only an NVIDIA driver.
 # numba-cuda 0.30 still calls np.row_stack, removed in NumPy 2.4: hence the upper bound on NumPy here.
 gpu = ["cupy-cuda12x[ctk]>=14", "numba>=0.59", "numba-cuda[cu12]>=0.30", "numpy<2.4"]
 calibration = ["scipy>=1.11"]
+service = ["fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27", "scipy>=1.11"]
 # ziglang is a C++ compiler shipped as a wheel: with it the CPU engine builds on a machine that has none.
-dev = ["pytest>=8", "ruff>=0.6", "scipy>=1.11", "ziglang>=0.13"]
+dev = ["pytest>=8", "ruff>=0.6", "scipy>=1.11", "ziglang>=0.13", "fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["mcpricer", "mcpricer.engine"]
+packages = ["mcpricer", "mcpricer.engine", "mcpricer.service"]
 
 [tool.setuptools.package-data]
-mcpricer = ["kernels/*", "data/*"]
+mcpricer = ["kernels/*", "data/*", "webui/*", "webui/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
