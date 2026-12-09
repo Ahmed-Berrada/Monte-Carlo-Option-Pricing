@@ -19,6 +19,11 @@ class Estimate:
     """Number of simulated terminal prices (an antithetic pair counts as two)."""
 
     @property
+    def value(self) -> float:
+        """The estimate itself. Same number as `price`, for estimates that are not prices (a delta, a P&L)."""
+        return self.price
+
+    @property
     def half_width(self) -> float:
         """Half-width of the 95 % confidence interval."""
         return Z_95 * self.std_error

@@ -1,8 +1,29 @@
-"""Monte Carlo pricing of European options, checked against the Black-Scholes closed form."""
+"""Monte Carlo pricing of equity derivatives on the GPU and the CPU, checked against independent references."""
 
 from .black_scholes import black_scholes_price
 from .cpu import price_loop, price_numpy
+from .curves import Curve
+from .engine.run import Bump, price
 from .estimate import Estimate
+from .models import BlackScholes, Heston, LocalVol, LocalVolSurface
 from .option import Option
+from .products import (
+    Asian,
+    Autocall,
+    Barrier,
+    Basket,
+    BestOf,
+    Digital,
+    European,
+    Forward,
+    Lookback,
+    Single,
+    WorstOf,
+)
+from .result import GreekEstimates, Result
 
-__all__ = ["Estimate", "Option", "black_scholes_price", "price_loop", "price_numpy"]
+__all__ = [
+    "Asian", "Autocall", "Barrier", "Basket", "BestOf", "BlackScholes", "Bump", "Curve", "Digital", "Estimate",
+    "European", "Forward", "GreekEstimates", "Heston", "LocalVol", "LocalVolSurface", "Lookback", "Option",
+    "Result", "Single", "WorstOf", "black_scholes_price", "price", "price_loop", "price_numpy",
+]  # fmt: skip
