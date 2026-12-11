@@ -166,7 +166,8 @@ CUDA kernel) to learn what a GPU buys on an embarrassingly parallel problem. Tha
 | Numba CUDA kernel | 0.84 ns | 35x |
 
 Recorded in [results/gpu-rtx4050-laptop.json](results/gpu-rtx4050-laptop.json); the first run, on an unrecorded
-GPU, is kept in [the notebook](GPU_programming_mini_project.ipynb). The write-up of the validation method is on my
+GPU, is kept in [the notebook](GPU_programming_mini_project.ipynb). To record the same run on a free Tesla T4 (Colab or Kaggle), open
+[tools/bench_on_t4.ipynb](tools/bench_on_t4.ipynb): it writes `results/gpu-tesla-t4.json` in the same format. The write-up of the validation method is on my
 site: [Checking a Monte Carlo pricer against the closed form](https://www.ahmedberrada.com/writing/monte-carlo-against-black-scholes).
 
 ## License
