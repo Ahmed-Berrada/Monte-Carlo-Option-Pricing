@@ -16,6 +16,8 @@ exists, an independent reference to be judged against. Right first, then fast.
 - **Checked:** 42 of 42 recorded validation checks pass, 220 automated tests.
 - **An interface** to price a ticket, watch it converge and read its risk.
 
+> **Status: closed, December 2026.** Everything described here is built and tested. No further features are planned.
+
 It is a study tool, not a trading system. What it assumes and where it stops is in the
 [model card](docs/model-card.md).
 
