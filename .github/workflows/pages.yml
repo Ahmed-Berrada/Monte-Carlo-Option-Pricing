@@ -5,14 +5,6 @@ name: Demo
 on:
   push:
     branches: [main]
-    paths:
-      - "mcpricer/webui/**"
-      - "mcpricer/kernels/**"
-      - "mcpricer/engine/layout.py"
-      - "mcpricer/engine/compile.py"
-      - "tools/build_web.py"
-      - ".github/workflows/pages.yml"
-      - ".github/actions/web-engine/**"
   workflow_dispatch:
 
 permissions:
