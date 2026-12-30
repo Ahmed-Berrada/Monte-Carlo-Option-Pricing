@@ -35,6 +35,19 @@ How to read these:
   registers instead of global memory changed 1.93 ns per path to 1.90, so it was not kept. The core is bound by
   arithmetic, not by memory.
 
+## In the browser
+
+The live demo runs the core in WebAssembly, float64, on one thread. European call, 1,048,576 paths, in headless
+Chromium 161 on a Ryzen 7 7735HS under WSL, 2026-12-30, median of nine runs:
+
+| | Time |
+|---|---|
+| Price alone | 0.22 s (0.18 to 0.26) |
+| Price and Greeks, 7 scenarios | 1.3 s (0.95 to 1.7) |
+
+The machine was busy with other work at the time (load average 30 on 16 threads), so these are not best-case numbers.
+No phone was measured. Phones start with fewer paths and have a lower limit.
+
 ## Generality has a price
 
 The repository's first GPU kernel prices one product, a European option, and nothing else. On the same machine

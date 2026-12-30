@@ -2,21 +2,25 @@
 
 [![CI](https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing/actions/workflows/ci.yml)
 
-A Monte Carlo pricer for equity derivatives that runs on a GPU. Every price comes with its error and, where one
-exists, an independent reference to be judged against. Right first, then fast.
+A Monte Carlo pricer for equity derivatives that runs on a GPU, on a CPU and in a web page. Every price comes with its
+error and, where one exists, an independent reference to be judged against. Right first, then fast.
 
-![The pricer: a worst-of autocall with its price, interval and Greeks](docs/img/pricer.jpg)
+**[Price an option in your browser](https://ahmed-berrada.github.io/Monte-Carlo-Option-Pricing/)**: the demo is live.
+Change the strike, the volatility or the product, and the C++ core, compiled to WebAssembly, computes the price on your
+own device. Nothing to install, no server behind it.
+
+![The live pricer: a European call with its price, interval, reference and Greeks](docs/img/pricer.jpg)
 
 - **Products:** European, digital, barrier, Asian, lookback, autocallable (Phoenix with memory), American and
   Bermudan; on one asset, a basket, the worst or the best of up to 8 assets.
 - **Models:** Black-Scholes with term structures, Dupire local volatility from an SVI surface, Heston.
-- **One C++ core, compiled for the GPU and for the CPU.** Same seed, same paths on both: the two builds are tested
-  against each other.
+- **One C++ core, compiled for the GPU, the CPU and the browser.** Same seed, same paths everywhere: the builds are
+  tested against each other.
 - **Greeks and risk grids on common random numbers**, each number with its own standard error.
-- **Checked:** 42 of 42 recorded validation checks pass, 220 automated tests.
+- **Checked:** 42 of 42 recorded validation checks pass, 278 automated tests.
 - **An interface** to price a ticket, watch it converge and read its risk.
 
-> **Status: closed, December 2026.** Everything described here is built and tested. No further features are planned.
+> **Status: complete, December 2026.** Everything described here is built and tested. No further features are planned.
 
 It is a study tool, not a trading system. What it assumes and where it stops is in the
 [model card](docs/model-card.md).
@@ -107,12 +111,39 @@ Other entry points: `risk_grid` (spot x volatility P&L), `price_american` (Longs
 
 ![Risk grid: profit and loss by spot move and volatility move](docs/img/risk-grid.jpg)
 
+## The live demo
+
+[The page](https://ahmed-berrada.github.io/Monte-Carlo-Option-Pricing/) is a static site on GitHub Pages.
+`tools/build_web.py` compiles [`core.h`](mcpricer/kernels/core.h), unchanged, with Emscripten.
+[`web.cpp`](mcpricer/kernels/web.cpp) is the part around it that Python does elsewhere: it lays out the parameters, sums
+the output in batches and turns the sums into estimates. A Web Worker runs it, one thread and no special headers, so the
+page stays responsive, the price settles in front of you and a long run can be cancelled.
+
+| | In the browser |
+|---|---|
+| Live | European, digital, barrier, Asian, lookback, autocallable and American options, on one or several assets, under Black-Scholes or Heston, with Greeks, sample paths and the risk grid |
+| Recorded, and labelled so | The local volatility example (its surface is fitted in Python with SciPy), the calibration, the validation report and the benchmarks |
+| Only in the package | Sobol points, float32, term structures |
+
+The seven live examples show the price recorded on the GPU next to their own. With the same number of paths it is the
+same number, to the six digits recorded.
+
+```bash
+pip install -e ".[dev,web]" && playwright install chromium-headless-shell
+python tools/build_web.py                 # needs Emscripten (em++ on PATH, or $EMSDK)
+python -m http.server -d mcpricer/webui   # the page, as GitHub Pages serves it
+```
+
+The compiled engine is not in the repository: [the Pages workflow](.github/workflows/pages.yml) builds it, tests it and
+publishes it. Timings are in [docs/performance.md](docs/performance.md#in-the-browser).
+
 ## How it is checked
 
 | What | How |
 |---|---|
 | The random numbers | Philox4x32-10 reproduces Random123's published vectors; moments and independence of the normals; stratification of the scrambled Sobol points |
 | The two builds of the core | Same seed: GPU and CPU sums agree stream by stream, to rounding |
+| The browser engine | Its native build against the Python engine on 17 tickets, each with price, error, Greeks and diagnostics; its WebAssembly build against the native one (within 1e-9, in practice the last bit); the seven live examples against the prices recorded on the GPU; 100 seeds against Black-Scholes; the page itself in Chromium at desktop and phone sizes |
 | Every product family | Against a closed form (Black-Scholes, Reiner-Rubinstein, Goldman-Sosin-Gatto, Conze-Viswanathan, Margrabe, geometric Asian), a Fourier inversion (Heston), a binomial tree (early exercise), or a separate NumPy simulation (autocall, arithmetic Asian, discrete barrier) |
 | The error estimates | Over 200 seeds, 95 % intervals cover the exact price at the stated rate; the error falls as 1/sqrt(N) |
 | Reproducibility | Same seed gives the same price whatever the batching and the number of streams |
@@ -135,7 +166,8 @@ laptop named above.
 
 ```
 mcpricer/
-  kernels/core.h       the simulation core, C++, compiled for GPU and CPU
+  kernels/core.h       the simulation core, C++, compiled for GPU, CPU and browser
+  kernels/web.cpp      what surrounds the core in the browser
   engine/              parameter layout, compilation, run loop, statistics
   models.py            Black-Scholes, local volatility, Heston
   products.py          the contracts
@@ -148,7 +180,7 @@ mcpricer/
   service/, webui/     HTTP API and interface
   cpu.py, gpu.py       the original European-only backends (see below)
 tests/                 pytest
-tools/                 validation, benchmark and demo recorders
+tools/                 browser build; validation, benchmark and demo recorders
 docs/                  methods, model card, performance, theory
 ```
 

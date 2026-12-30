@@ -55,11 +55,12 @@ independent validation and no operational controls. Nothing it outputs is invest
 
 ## How it was checked
 
-- **220 automated tests:** the building blocks against published values (Philox known answers), the GPU against
-  the CPU stream by stream, every product family against a closed form or against a separate NumPy simulation that
-  shares no code with the engine, error estimates against their stated coverage (200 seeds), and the service
-  against malformed and oversized requests. 148 of them need no GPU. The hosted CI has no GPU: it runs those 148
-  on the CPU build of the same core, and the GPU tests were run on the machine named below.
+- **278 automated tests**, 57 of them on the browser engine and its page, the others on the package: the building
+  blocks against published values (Philox known answers), the GPU against the CPU stream by stream, every product
+  family against a closed form or against a separate NumPy simulation that shares no code with the engine, error
+  estimates against their stated coverage (200 seeds), and the service against malformed and oversized requests.
+  The hosted CI has no GPU: it runs the tests that need none on the CPU build of the same core, and the GPU tests
+  were run on the machine named below.
 - **A recorded validation report**, [`mcpricer/data/validation.json`](../mcpricer/data/validation.json), produced
   by [`tools/validate.py`](../tools/validate.py): 21 checks on the GPU and the same 21 on the CPU, 42 of 42
   passing on 2026-12-09 (RTX 4050 Laptop). The interface shows it in full.
@@ -73,6 +74,17 @@ no real market data, no GPU other than the one above, no Linux GPU run. The Dock
 On Linux, the hosted CI builds the CPU core with g++ and runs the suite on Python 3.10 and 3.13 (Ubuntu 24.04); it
 also builds the wheel and prices from a clean install. All of it passed on the first run, on 2026-12-09. The same
 suite had passed before that under WSL with the `ziglang` compiler.
+
+## In the browser
+
+The live demo runs the same core in WebAssembly, in float64. Its surroundings (parameter layout, statistics, closed
+forms, Longstaff-Schwartz) are written again in C++ because the page has no Python; the tests hold them to the Python
+originals. Rates, dividend yields and volatilities are flat there. A reference is withheld, not guessed, where a formula
+breaks down: a lookback whose rate equals its dividend yield, or a Heston integral that has not converged.
+
+Two builds draw the same random integers, but `log`, `exp`, `cos` and `erfc` may differ in the last bit between
+mathematics libraries. On the 17 tickets of the tests the largest relative gap between WebAssembly and native prices was
+2.2e-16; the tests allow 1e-9.
 
 ## Service
 

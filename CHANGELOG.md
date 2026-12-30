@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The demo page prices live: the C++ core is compiled to WebAssembly (`tools/build_web.py`) and runs in a Web Worker,
+  with progress and cancel. It replaces the replay of recorded runs, except for local volatility.
+- Invalid inputs are answered in words, and `20%`, `0,2` and `1,000` are understood.
+- The page no longer asks a static host for an API it does not have.
+
 ## 0.2.0 (2026-12-09)
 
 The package grows from one European option priced four ways into a general pricer.
