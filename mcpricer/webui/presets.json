@@ -110,12 +110,16 @@
         "product": {
           "strike": 90,
           "kind": "put"
+        },
+        "settings": {
+          "greeks": false
         }
       }
     },
     {
       "id": "localvol",
       "label": "Barrier under local vol",
+      "recorded": true,
       "ticket": {
         "model": {
           "type": "local_vol"

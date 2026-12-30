@@ -1,0 +1,50 @@
+{
+ "european": {
+  "price": 8.81595,
+  "half_width": 0.0261333,
+  "paths": 1048576,
+  "seconds": 0.0467664,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+ },
+ "barrier": {
+  "price": 2.17319,
+  "half_width": 0.00572511,
+  "paths": 1048576,
+  "seconds": 0.0459032,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+ },
+ "asian": {
+  "price": 5.3245,
+  "half_width": 0.00041365,
+  "paths": 1048576,
+  "seconds": 0.173836,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+ },
+ "lookback": {
+  "price": 15.6916,
+  "half_width": 0.0264772,
+  "paths": 1048576,
+  "seconds": 0.0546505,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+ },
+ "autocall": {
+  "price": 0.959704,
+  "half_width": 0.000522289,
+  "paths": 1048576,
+  "seconds": 0.492873,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+ },
+ "heston": {
+  "price": 3.90492,
+  "half_width": 0.0179616,
+  "paths": 1048576,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+ },
+ "american": {
+  "price": 7.03113,
+  "half_width": 0.0312319,
+  "paths": 262144,
+  "seconds": 0.715419,
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU"
+ }
+}

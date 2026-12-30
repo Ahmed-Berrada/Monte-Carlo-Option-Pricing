@@ -35,10 +35,13 @@ class CompilerNotFound(RuntimeError):
     """No host C++ compiler: the CPU engine cannot be built."""
 
 
-def source(entry: str) -> str:
-    """layout.h + core.h + the entry-point file, as one translation unit."""
-    core = (_KERNELS / "core.h").read_text(encoding="utf-8")
-    return layout.header() + core + "\n" + (_KERNELS / entry).read_text(encoding="utf-8")
+def source(*entries: str) -> str:
+    """layout.h + core.h + the entry-point files, as one translation unit."""
+    return layout.header() + "\n".join((_KERNELS / name).read_text(encoding="utf-8") for name in ("core.h", *entries))
+
+
+WEB_ENTRIES = ("reference.h", "web.cpp")
+"""What tools/build_web.py compiles for the browser on top of the core."""
 
 
 @cache
@@ -70,17 +73,15 @@ def cache_dir() -> Path:
     return Path(os.environ.get("MCPRICER_CACHE") or Path.home() / ".cache" / "mcpricer")
 
 
-@cache
-def host_library(precision: str = "double") -> ctypes.CDLL:
-    """The CPU build of the core, loaded with ctypes."""
-    code = source("host.cpp")
+def _shared_library(code: str, name: str, *extra: str) -> ctypes.CDLL:
+    """Compiles `code` with the host compiler, or finds it in the cache, and loads it."""
     compiler = _compiler()
-    flags = ["-O2", "-std=c++17", "-shared", f"-DMC_REAL={_REAL[precision]}"]
+    flags = ["-O2", "-std=c++17", "-shared", *extra]
     if sys.platform != "win32":
         flags += ["-fPIC", "-pthread"]
     suffix = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
     digest = hashlib.sha256("\0".join([code, *flags, *compiler, sys.platform]).encode()).hexdigest()[:16]
-    target = cache_dir() / f"mcpricer-{precision}-{digest}{suffix}"
+    target = cache_dir() / f"mcpricer-{name}-{digest}{suffix}"
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
         src = target.with_suffix(".cpp")
@@ -90,7 +91,25 @@ def host_library(precision: str = "double") -> ctypes.CDLL:
         if done.returncode != 0:
             raise RuntimeError(f"building the CPU engine failed:\n{done.stderr}")
         os.replace(partial, target)
-    lib = ctypes.CDLL(str(target))
+    return ctypes.CDLL(str(target))
+
+
+@cache
+def web_library() -> ctypes.CDLL:
+    """A native build of the browser entry points, which the tests hold to the Python engine and to WebAssembly."""
+    lib = _shared_library(source(*WEB_ENTRIES), "web")
+    c = ctypes
+    lib.web_start.argtypes, lib.web_start.restype = [c.c_char_p], c.c_char_p
+    lib.web_advance.argtypes, lib.web_advance.restype = [], c.c_double
+    lib.web_result.argtypes, lib.web_result.restype = [], c.c_char_p
+    lib.web_paths.argtypes, lib.web_paths.restype = [c.c_char_p, c.c_int], c.c_char_p
+    return lib
+
+
+@cache
+def host_library(precision: str = "double") -> ctypes.CDLL:
+    """The CPU build of the core, loaded with ctypes."""
+    lib = _shared_library(source("host.cpp"), precision, f"-DMC_REAL={_REAL[precision]}")
     c = ctypes
     pointer = c.c_void_p
     common = [pointer, pointer, pointer, pointer, pointer, pointer]

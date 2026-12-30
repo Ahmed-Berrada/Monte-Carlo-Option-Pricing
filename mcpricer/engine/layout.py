@@ -89,6 +89,9 @@ def header() -> str:
         f"#define GP_LV_X0 {GP_LV_X0}",
         f"#define GP_LV_DX {GP_LV_DX}",
         f"#define GP_LV_LOGREF {GP_LV_LOGREF}",
+        f"#define GP_HEADER {GP_HEADER}",
+        f"#define IP_SIZE {IP_SIZE}",
+        f"#define PP_SIZE {PP_SIZE}",
     ]
     for prefix, enum in (
         ("MODEL", Model),
