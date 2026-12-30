@@ -37,6 +37,14 @@ jobs:
         env:
           NUMBA_ENABLE_CUDASIM: "1"
 
+  web:
+    # The live demo: the same core compiled to WebAssembly, held to the native build, and its page in Chromium.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-engine
+
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

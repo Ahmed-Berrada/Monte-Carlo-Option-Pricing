@@ -1,0 +1,32 @@
+name: Browser engine
+description: Installs the package and Emscripten, compiles the C++ core to WebAssembly and tests it, engine and page
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+        cache: pip
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Install Emscripten
+      shell: bash
+      env:
+        EMSDK_VERSION: 5.0.7
+      run: |
+        git clone --depth 1 -b "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+        "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+        "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+        echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"
+    - name: Build the engine
+      shell: bash
+      run: |
+        pip install -e ".[dev,web]"
+        python tools/build_web.py
+        playwright install --with-deps chromium-headless-shell
+    - name: WebAssembly against the native build, then the page in a browser
+      shell: bash
+      env:
+        MCPRICER_REQUIRE_WASM: "1"
+      run: pytest -q tests/test_web.py tests/test_page.py
