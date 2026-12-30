@@ -22,6 +22,11 @@ def test_health(client):
     assert body["status"] == "ok" and body["default_device"] in ("gpu", "cpu")
 
 
+def test_the_page_it_serves_uses_the_service(client):
+    page = client.get("/").text
+    assert 'name="mcpricer-engine" content="service"' in page
+
+
 def test_price_with_reference_greeks_and_convergence(client):
     body = client.post("/api/price", json={"settings": {**CPU, "greeks": True}}).json()
     assert body["reference"]["method"] == "Black-Scholes"

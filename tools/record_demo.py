@@ -1,9 +1,10 @@
-"""Records the runs the web interface replays when it is hosted without a pricing service.
+"""Records what the live page cannot compute itself.
 
-    python tools/record_demo.py          # writes mcpricer/webui/demo/*.json
+    python tools/record_demo.py          # writes mcpricer/webui/demo/*.json, on a machine with a GPU
 
-For every example in mcpricer/webui/presets.json it stores the answers of /api/price, /api/paths and
-/api/risk-grid, and it copies the calibration, validation and benchmark reports next to them.
+For the examples of mcpricer/webui/presets.json marked "recorded" (local volatility, whose surface is fitted in
+Python) it stores the answers of /api/price, /api/paths and /api/risk-grid. For the others it stores the GPU's price,
+which the page shows next to its own. It copies the calibration, validation and benchmark reports next to them.
 """
 
 import copy
@@ -56,21 +57,23 @@ if __name__ == "__main__":
         assert response.status_code == 200, (path, response.text)
         return response.json()
 
+    gpu = {}
     for preset in config["presets"]:
         body = request_of(config["default"], preset["ticket"])
-        record = {"request": body, "price": call("price", body)}
-        record["paths"] = call("paths", {"product": body["product"], "model": body["model"], "count": 140,
-                                         "seed": body["settings"]["seed"]})  # fmt: skip
-        record["grid"] = None
-        if body["product"]["type"] != "american":
-            settings = {**body["settings"], "greeks": False, "paths": min(body["settings"]["paths"], 1 << 18)}
-            floor = min(body["model"]["vol"]) if body["model"]["type"] == "black_scholes" else 0.2
-            vols = [v for v in VOL_MOVES if floor + v > 0.02 and v > -0.1 or body["model"]["type"] == "black_scholes"
-                    and floor + v > 0.02]  # fmt: skip
-            record["grid"] = call("risk-grid", {**body, "settings": settings, "spot_moves": SPOT_MOVES,
-                                                "vol_moves": vols})  # fmt: skip
+        result = call("price", body)
+        print(f"{preset['id']}: {result['price']:.5f} on the {result['device']}")
+        if not preset.get("recorded"):
+            # The browser prices these itself: only the GPU's answer is kept, to be shown next to its own.
+            gpu[preset["id"]] = compact({k: result[k] for k in ("price", "half_width", "paths", "seconds", "gpu")})
+            continue
+        paths = {"product": body["product"], "model": body["model"], "count": 140, "seed": body["settings"]["seed"]}
+        settings = {**body["settings"], "greeks": False, "paths": min(body["settings"]["paths"], 1 << 18)}
+        floor = min(body["model"]["vol"]) if body["model"]["type"] == "black_scholes" else 0.12
+        grid = {**body, "settings": settings, "spot_moves": SPOT_MOVES,
+                "vol_moves": [v for v in VOL_MOVES if floor + v > 0.02]}  # fmt: skip
+        record = {"request": body, "price": result, "paths": call("paths", paths), "grid": call("risk-grid", grid)}
         (demo / f"preset-{preset['id']}.json").write_text(json.dumps(compact(record)), encoding="utf-8")
-        print(f"{preset['id']}: {record['price']['price']:.5f} on the {record['price']['device']}")
+    (demo / "gpu.json").write_text(json.dumps(gpu, indent=1) + "\n", encoding="utf-8")
 
     (demo / "calibration.json").write_text(json.dumps(compact(client.get("/api/calibration").json())), encoding="utf-8")
     for name in ("validation", "benchmarks"):

@@ -84,9 +84,10 @@ h1 { font-size: clamp(40px, 7vw, 84px); font-weight: 750; font-stretch: 88%; }
 h2 { font-size: clamp(26px, 3.2vw, 36px); font-weight: 680; margin-bottom: 18px; }
 .hero { padding-block: 56px 40px; }
 .lede { max-width: 62ch; font-size: 20px; color: var(--ink-2); margin: 18px 0 0; }
+.hero .sub { margin: 12px 0 0; }
 .prose { max-width: 70ch; color: var(--ink-2); margin: 0 0 18px; }
 .status { margin: 22px 0 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
-.status mark, .verdict mark { background: var(--accent); color: var(--ink); padding: 2px 5px; }
+.status mark, .verdict mark { white-space: nowrap; background: var(--accent); color: var(--ink); padding: 2px 5px; }
 
 .sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 3px; }
 
@@ -128,8 +129,33 @@ legend { font-family: var(--font-display); font-weight: 650; font-size: 17px; pa
 .check input { width: 16px; min-height: 16px; height: 16px; accent-color: var(--ink); }
 .check span { font-size: 14px; color: var(--ink-2); }
 .actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+.actions + .instrument { margin-top: 14px; }
 .note { font-size: 13.5px; color: var(--muted); }
 .note.error { color: var(--ask); }
+.progress { display: inline-flex; align-items: center; gap: 10px; }
+.progress[hidden] { display: none; }
+progress { appearance: none; width: 120px; height: 10px; border: 1px solid var(--ink); border-radius: 2px; background: var(--ground); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--ground); }
+progress::-webkit-progress-value { background: var(--accent); }
+progress::-moz-progress-bar { background: var(--accent); }
+.badge { display: inline-block; margin: 0 0 10px; padding: 3px 7px; background: var(--ink); color: var(--ground); font-family: var(--font-mono); font-size: 12px; }
+.refusal { margin: 0; font-size: 18px; }
+
+/* On a narrow screen the result sits below the ticket: the price follows the reader. */
+.quick { display: none; }
+@media (max-width: 900px) {
+  .top { position: static; }
+  html { scroll-padding-top: 12px; }
+  .quick:not(:empty) {
+    position: fixed; inset: auto 0 0; z-index: 55; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+    padding: 10px clamp(16px, 4vw, 48px) calc(10px + env(safe-area-inset-bottom));
+    background: var(--ink); color: var(--ground); font-family: var(--font-mono); font-size: 13px; text-decoration: none;
+  }
+  .quick strong { font-size: 18px; font-weight: 500; }
+  .quick span { margin-left: auto; color: var(--line-2); }
+  .quick .error { margin-left: 0; color: var(--accent); font-family: var(--font-sans); }
+  footer { padding-bottom: 110px; }
+}
 
 .result { display: grid; gap: 14px; min-width: 0; }
 .readout { padding: 20px 22px; min-width: 0; }
@@ -153,7 +179,7 @@ td .err { color: var(--muted); }
 .instrument canvas, .smiles canvas { display: block; width: 100%; }
 .cell-readout { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-2); margin: 8px 0 2px; min-height: 1.5em; }
 
-.bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 6px; margin-top: 16px; align-items: end; height: 110px; }
+.bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 6px; margin-top: 30px; align-items: end; height: 110px; }
 .bars div { background: var(--ink); min-height: 1px; position: relative; }
 .bars div span { position: absolute; left: 0; right: 0; bottom: calc(100% + 3px); text-align: center; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2); }
 .bars-axis { display: grid; grid-template-columns: repeat(auto-fit, minmax(54px, 1fr)); gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); text-align: center; margin-top: 4px; }
@@ -179,7 +205,7 @@ td .err { color: var(--muted); }
 }
 
 footer { padding-block: 28px 56px; color: var(--muted); font-size: 15px; max-width: 1240px; }
-footer p { max-width: 80ch; margin: 0; }
+footer p { max-width: 80ch; margin: 0 0 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

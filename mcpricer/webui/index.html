@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>mcpricer: Monte Carlo pricing on the GPU, checked against references</title>
-<meta name="description" content="Prices equity derivatives by Monte Carlo on a GPU. Every price comes with its error and, where one exists, an independent reference.">
+<title>mcpricer: a live Monte Carlo option pricer, checked against references</title>
+<meta name="description" content="Price an option in your browser by Monte Carlo simulation. Every price comes with its error and, where one exists, an independent reference.">
+<meta name="author" content="Ahmed Berrada">
+<!-- `mcpricer serve` rewrites this to "service". -->
+<meta name="mcpricer-engine" content="browser">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23ffc400'/%3E%3Cpath d='M2 11l4-5 3 3 5-6' fill='none' stroke='%23121417' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400..700&family=Martian+Mono:wght@300..600&display=swap">
@@ -27,9 +31,12 @@
 <main id="top">
 <section class="hero">
   <h1>Right first. Then fast.</h1>
-  <p class="lede">A Monte Carlo pricer for equity derivatives that runs on a GPU. Every price comes with its error and,
-  where one exists, an independent reference to be judged against.</p>
-  <p class="status" id="status" role="status">Looking for the pricing service.</p>
+  <p class="lede">What is an option worth today? This page simulates many thousands of possible futures for a share price and
+  averages what the option would pay in each one.</p>
+  <p class="prose sub">Every price comes with its margin of error and, where a formula exists, with the exact answer to be judged
+  against. One C++ simulation core runs on a GPU, on a CPU and here, in your browser.</p>
+  <p class="status" id="status" role="status">Starting the pricer.</p>
+  <noscript><p class="status">The pricer needs JavaScript.</p></noscript>
 </section>
 
 <section id="pricer" aria-labelledby="pricer-title">
@@ -51,6 +58,7 @@
       </fieldset>
       <div class="actions">
         <button class="demo-button" type="submit" id="run">Price</button>
+        <span class="progress" id="run-progress" hidden><progress max="1" value="0" aria-label="Progress of the simulation"></progress><button class="demo-button demo-button-quiet" type="button">Cancel</button></span>
         <span class="note" id="ticket-note"></span>
       </div>
     </form>
@@ -77,6 +85,7 @@
   use the same random paths, so the profit and loss of a cell is known far more precisely than either of its two prices.</p>
   <div class="actions">
     <button class="demo-button" type="button" id="run-grid">Run the grid</button>
+    <span class="progress" id="grid-progress" hidden><progress max="1" value="0" aria-label="Progress of the grid"></progress><button class="demo-button demo-button-quiet" type="button">Cancel</button></span>
     <span class="note" id="grid-note"></span>
   </div>
   <figure class="sheet instrument">
@@ -87,7 +96,7 @@
 </section>
 
 <section id="calibration" aria-labelledby="calibration-title">
-  <h2 id="calibration-title">Calibration</h2>
+  <h2 id="calibration-title">Calibration, recorded</h2>
   <p class="prose" id="calibration-intro">A Heston model and an SVI surface fitted to forty quoted volatilities.
   <strong>The quotes are synthetic:</strong> they were generated from known Heston parameters, with noise inside a bid-ask spread,
   so the fit can be judged against the truth.</p>
@@ -96,13 +105,13 @@
 </section>
 
 <section id="validation" aria-labelledby="validation-title">
-  <h2 id="validation-title">Validation</h2>
+  <h2 id="validation-title">Validation, recorded</h2>
   <p class="prose" id="validation-intro">Each product is priced by simulation and compared with a reference that shares no code with it.</p>
   <div class="scroll-x" tabindex="0" aria-label="Validation results"><table class="tabular" id="validation-table"></table></div>
 </section>
 
 <section id="benchmarks" aria-labelledby="benchmarks-title">
-  <h2 id="benchmarks-title">Benchmarks</h2>
+  <h2 id="benchmarks-title">Benchmarks, recorded</h2>
   <p class="prose" id="benchmarks-intro"></p>
   <div class="scroll-x" tabindex="0" aria-label="Benchmark results"><table class="tabular" id="benchmarks-table"></table></div>
 </section>
@@ -112,7 +121,9 @@
   <p>Built by <a class="link" href="https://www.ahmedberrada.com">Ahmed Berrada</a>. Source, tests and the model's stated limits are on
   <a class="link" href="https://github.com/Ahmed-Berrada/Monte-Carlo-Option-Pricing">GitHub</a>.
   This is a study tool: it is not connected to market data and is not investment advice.</p>
+  <p>© 2026 Ahmed Berrada. All rights reserved.</p>
 </footer>
+<a class="quick tabular" id="quick" href="#readout" aria-label="Current price: go to the result"></a>
 <script type="module" src="app.js"></script>
 </body>
 </html>

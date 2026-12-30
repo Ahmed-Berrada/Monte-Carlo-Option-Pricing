@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ..american import American, price_american
@@ -234,10 +234,13 @@ def create_app() -> FastAPI:
         app.get(f"/api/{name}")(_report)
 
     if _WEB.exists():
+        page = (_WEB / "index.html").read_text(encoding="utf-8")
+        # The page prices in the browser unless it is told that this service is behind it.
+        served = page.replace('name="mcpricer-engine" content="browser"', 'name="mcpricer-engine" content="service"')
 
         @app.get("/")
         def index():
-            return FileResponse(_WEB / "index.html")
+            return HTMLResponse(served)
 
         app.mount("/", StaticFiles(directory=_WEB), name="web")
     return app

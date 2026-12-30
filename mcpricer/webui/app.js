@@ -1,7 +1,14 @@
 // The interface. No framework and no build step: it ships inside the Python package as it is.
 //
-// Two modes. "live": a pricing service answers at ./api (mcpricer serve). "recorded": no service is reachable
-// (the page is hosted as static files), so the examples replay runs recorded by tools/record_demo.py.
+// Two sources of prices. "service": the page was served by `mcpricer serve`, which prices on its GPU or CPU through
+// ./api. "browser": the page is hosted as static files, and the same C++ core prices here, compiled to WebAssembly,
+// in worker.js. The service marks the page it serves, so a static host is never asked for an API it does not have.
+// Local volatility needs a surface fitted in Python: in the browser its example stays a recorded run, and says so.
+
+const SERVICE = document.querySelector('meta[name="mcpricer-engine"]')?.content === "service";
+const PHONE = window.matchMedia("(pointer: coarse)").matches;
+// Path-steps (paths x time steps x draws x scenarios). `limit` is refused beyond; examples and grids start smaller.
+const WORK = PHONE ? { limit: 1.5e8, example: 2e6, grid: 4e6 } : { limit: 6e8, example: 8e6, grid: 1.6e7 };
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, ...children) => {
@@ -21,7 +28,20 @@ const num = (x, digits = 4) =>
 const sig = (x, digits = 2) => (x == null ? "n/a" : Number(x.toPrecision(digits)).toString());
 const pct = (x, digits = 0) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x * 100).toFixed(digits)}%`;
 const seconds = (s) => (s < 1 ? `${(s * 1000).toFixed(0)} ms` : `${s.toFixed(2)} s`);
-const list = (text) => text.split(",").map((s) => Number(s.trim())).filter((x) => Number.isFinite(x));
+const list = (text) => text.split(",").map((s) => (s.trim() === "" ? NaN : Number(s)));
+
+// What was typed as a number: "0,2" and "0.2", "1,000", "20%". Anything else is kept as typed, and the engine says
+// what is wrong with it.
+function typed(text) {
+  let s = text.trim();
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replaceAll(",", "");
+  s = s.replace(",", ".");
+  const percent = s.endsWith("%");
+  if (percent) s = s.slice(0, -1).trim();
+  const x = Number(s);
+  if (s === "" || !Number.isFinite(x) || (!percent && Number.isInteger(x) && !Number.isSafeInteger(x))) return text.trim();
+  return percent ? Number((x / 100).toPrecision(12)) : x;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Ticket
@@ -69,9 +89,9 @@ const PRODUCT_FIELDS = [
 
 const modelIs = (...types) => (t) => types.includes(t.model.type);
 const MODEL_FIELDS = [
-  { key: "type", label: "Model", wide: true, options: options([
+  { key: "type", label: "Model", wide: true, options: (t) => options([
     ["black_scholes", "Black-Scholes"], ["heston", "Heston stochastic volatility"],
-    ["local_vol", "Local volatility (sample surface)"]]) },
+    ...(SERVICE || modelIs("local_vol")(t) ? [["local_vol", "Local volatility (sample surface)"]] : [])]) },
   { key: "spot", label: (t) => (t.product.underlying === "single" ? "Spot" : "Spots, comma separated"), text: true, wide: (t) => t.product.underlying !== "single" },
   { key: "vol", label: (t) => (t.product.underlying === "single" ? "Volatility" : "Volatilities"), text: true, wide: (t) => t.product.underlying !== "single", show: modelIs("black_scholes") },
   { key: "v0", label: "Initial variance", step: "any", show: modelIs("heston") },
@@ -84,36 +104,52 @@ const MODEL_FIELDS = [
   { key: "correlation", label: "Correlation between assets", step: "any", show: (t) => t.product.underlying !== "single" && !modelIs("local_vol")(t) },
 ];
 
-const pathChoices = [14, 16, 18, 20, 22, 24, 26].map((p) => [1 << p, `${int.format(1 << p)}`]);
+const service = () => SERVICE;
+const pathChoices = (SERVICE ? [14, 16, 18, 20, 22, 24, 26] : PHONE ? [12, 13, 14, 15, 16, 17, 18, 19, 20] : [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]).map((p) => [1 << p, `${int.format(1 << p)}`]);
 const SETTINGS_FIELDS = [
   { key: "paths", label: "Paths", options: options(pathChoices) },
   { key: "seed", label: "Seed", step: 1 },
-  { key: "device", label: "Device", options: options([["auto", "Automatic"], ["gpu", "GPU"], ["cpu", "CPU"]]) },
-  { key: "precision", label: "Arithmetic", options: options([["double", "float64"], ["single", "float32"]]) },
-  { key: "rng", label: "Random numbers", options: options([["philox", "Pseudo-random (Philox)"], ["sobol", "Scrambled Sobol"]]) },
+  { key: "device", label: "Device", show: service, options: options([["auto", "Automatic"], ["gpu", "GPU"], ["cpu", "CPU"]]) },
+  { key: "precision", label: "Arithmetic", show: service, options: options([["double", "float64"], ["single", "float32"]]) },
+  { key: "rng", label: "Random numbers", show: service, options: options([["philox", "Pseudo-random (Philox)"], ["sobol", "Scrambled Sobol"]]) },
   { key: "antithetic", label: "Antithetic pairs", check: true, show: (t) => t.settings.rng === "philox" && !is("american")(t) },
   { key: "greeks", label: "Greeks", check: true, show: (t) => !is("american")(t) },
 ];
 
-const state = { ticket: null, live: false, health: null, last: null, grid: null, cell: null, preset: "european" };
+const state = { ticket: null, last: null, grid: null, cell: null, preset: "european", recorded: false, gpu: {} };
+
+const value = (x, t) => (typeof x === "function" ? x(t) : x);
 
 function renderFields(group, fields, host) {
   const t = state.ticket;
+  const shown = fields.filter((f) => !f.show || f.show(t));
+  // The same fields again: refresh their values in place, so that the keyboard focus stays where it is.
+  const signature = JSON.stringify([state.recorded, shown.map((f) => [f.key, value(f.label, t), value(f.options, t)])]);
+  if (host.dataset.signature === signature) {
+    for (const f of shown) {
+      const input = $(`${group}-${f.key}`);
+      if (f.check) input.checked = Boolean(t[group][f.key]);
+      else input.value = t[group][f.key];
+    }
+    return;
+  }
+  host.dataset.signature = signature;
+  const focused = document.activeElement?.id;
   host.replaceChildren(
-    ...fields.filter((f) => !f.show || f.show(t)).map((f) => {
+    ...shown.map((f) => {
       const id = `${group}-${f.key}`;
-      const label = typeof f.label === "function" ? f.label(t) : f.label;
-      const value = t[group][f.key];
-      const wide = typeof f.wide === "function" ? f.wide(t) : f.wide;
+      const label = value(f.label, t);
+      const current = t[group][f.key];
+      const wide = value(f.wide, t);
       let input;
       if (f.check) {
-        input = el("input", { id, type: "checkbox", checked: Boolean(value), disabled: !state.live });
+        input = el("input", { id, type: "checkbox", checked: Boolean(current), disabled: state.recorded });
         input.addEventListener("change", () => update(group, f.key, input.checked));
         return el("label", { class: `field check${wide ? " wide" : ""}`, for: id }, input, el("span", { text: label }));
       }
       if (f.options) {
-        input = el("select", { id, disabled: !state.live },
-          f.options.map((o) => el("option", { value: o.value, selected: String(o.value) === String(value), text: o.label })));
+        input = el("select", { id, disabled: state.recorded },
+          value(f.options, t).map((o) => el("option", { value: o.value, selected: String(o.value) === String(current), text: o.label })));
         input.addEventListener("change", () => {
           const raw = input.value;
           update(group, f.key, raw !== "" && !Number.isNaN(Number(raw)) ? Number(raw) : raw);
@@ -121,12 +157,14 @@ function renderFields(group, fields, host) {
       } else {
         // Text inputs, not number inputs: a number input shows 0.03 as "0,03" in some locales, next to lists that
         // use commas as separators.
-        input = el("input", { id, type: "text", value, readonly: !state.live, inputmode: f.text ? "text" : "decimal" });
-        input.addEventListener("change", () => update(group, f.key, f.text ? input.value : Number(input.value.replace(",", "."))));
+        const several = f.text && t.product.underlying !== "single";
+        input = el("input", { id, type: "text", value: current, readonly: state.recorded, inputmode: several ? "text" : "decimal" });
+        input.addEventListener("change", () => update(group, f.key, several ? input.value : f.text ? String(typed(input.value)) : typed(input.value)));
       }
       return el("label", { class: `field${wide ? " wide" : ""}`, for: id }, el("span", { text: label }), input);
     }),
   );
+  if (focused && host.querySelector(`#${CSS.escape(focused)}`)) $(focused).focus();
 }
 
 function renderTicket() {
@@ -153,9 +191,14 @@ function update(group, key, value) {
   if (group === "model" && key === "type" && value === "local_vol") update("product", "underlying", "single");
   if (group === "settings" && key === "rng" && value === "sobol") t.settings.antithetic = false;
   if (group === "product" && key === "type" && value === "american") Object.assign(t.settings, { greeks: false, antithetic: false, rng: "philox" });
-  state.preset = null;
+  if (key !== "paths") state.preset = null;
   renderPresets();
   renderTicket();
+  if (!SERVICE) {
+    // The engine is on this side of the network: follow the ticket.
+    clearTimeout(update.timer);
+    update.timer = setTimeout(run, 60);
+  }
 }
 
 function request() {
@@ -166,10 +209,17 @@ function request() {
   return { product, model, settings: { ...t.settings } };
 }
 
+// The ticket as the browser engine reads it: one "group.key=value" per line.
+function ticketText(extra) {
+  const lines = [];
+  for (const [group, fields] of Object.entries(state.ticket)) for (const [key, x] of Object.entries(fields)) lines.push(`${group}.${key}=${x}`);
+  return [...lines, ...Object.entries(extra).map(([key, x]) => `${key}=${x}`)].join("\n");
+}
+
 function renderPresets() {
   $("presets").replaceChildren(
     ...PRESETS.map((p) => {
-      const button = el("button", { class: "demo-button demo-button-quiet", type: "button", "aria-pressed": String(state.preset === p.id), text: p.label });
+      const button = el("button", { class: "demo-button demo-button-quiet", type: "button", "aria-pressed": String(state.preset === p.id), text: SERVICE || !p.recorded ? p.label : `${p.label} (recorded)` });
       button.addEventListener("click", () => choosePreset(p));
       return button;
     }),
@@ -181,13 +231,15 @@ function choosePreset(preset) {
   for (const group of Object.keys(preset.ticket)) Object.assign(t[group], preset.ticket[group]);
   state.ticket = t;
   state.preset = preset.id;
+  state.recorded = !SERVICE && Boolean(preset.recorded);
+  clearTimeout(update.timer);
   renderPresets();
   renderTicket();
-  run();
+  run({ example: true });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Service
+// Prices, from the service or from the browser engine
 // ---------------------------------------------------------------------------------------------------------------
 
 async function post(path, body) {
@@ -200,36 +252,126 @@ async function post(path, body) {
   return data;
 }
 
-const recorded = (name) => fetch(`demo/${name}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("no recorded run"))));
-const report = (name) => (state.live ? fetch(`api/${name}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`no ${name} report`)))) : recorded(name));
+class Cancelled extends Error {}
 
-async function run() {
-  const note = $("ticket-note");
-  note.className = "note";
-  note.textContent = state.live ? "Simulating." : "";
-  $("run").disabled = true;
+// One worker running one ticket at a time. Asking for another, or cancelling, kills the worker: the run stops at
+// once and a fresh worker is ready in a few milliseconds.
+class BrowserEngine {
+  constructor() { this.spawn(); }
+  spawn() {
+    this.worker = new Worker("worker.js", { type: "module" });
+    this.worker.onerror = (event) => { event.preventDefault(); this.fail(event.message); };
+    this.worker.onmessage = ({ data }) => {
+      const run = this.pending;
+      if (data.type === "progress") return run?.progress(data.share, data.price);
+      if (data.type === "broken") return this.fail(data.message);
+      this.pending = null;
+      if (data.type === "refused") run?.reject(new Error(data.message));
+      else run?.resolve(data);
+    };
+  }
+  fail(message) {
+    const run = this.pending;
+    this.pending = null;
+    this.worker.terminate();
+    this.worker = null;
+    run?.reject(new Error(`The pricer stopped (${message || "it could not be loaded"}). Try fewer paths, or a recent browser: it needs WebAssembly.`));
+  }
+  cancel() {
+    if (!this.pending) return;
+    this.pending.reject(new Cancelled());
+    this.pending = null;
+    this.worker.terminate();
+    this.spawn();
+  }
+  run(ticket, paths, progress) {
+    this.cancel();
+    if (!this.worker) this.spawn();
+    return new Promise((resolve, reject) => {
+      this.pending = { resolve, reject, progress };
+      this.worker.postMessage({ ticket, paths });
+    });
+  }
+}
+
+const recorded = (name) => fetch(`demo/${name}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("no recorded run"))));
+const report = (name) => (SERVICE ? fetch(`api/${name}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`no ${name} report`)))) : recorded(name));
+
+const engines = {};
+const engine = (name) => (engines[name] ??= new BrowserEngine());
+
+// Shows how far a run is, next to its button, and lets the visitor stop it. Fast runs never show it.
+function progressOf(name) {
+  const box = $(`${name}-progress`);
+  return {
+    show(share) { box.hidden = false; box.querySelector("progress").value = share; },
+    hide() { box.hidden = true; },
+  };
+}
+
+function say(id, text = "", error = false) {
+  $(id).className = error ? "note error" : "note";
+  $(id).textContent = text;
+}
+
+// `example`: the run follows from choosing an example, which starts with the paths this device prices quickly.
+async function run({ example = false } = {}) {
+  const turn = (run.turn = (run.turn || 0) + 1);
+  const progress = progressOf("run");
+  const seed = state.ticket.settings.seed;
+  engines.price?.cancel();
+  engines.grid?.cancel();
+  progress.hide();
+  say("ticket-note", SERVICE ? "Simulating." : "");
+  $("result").setAttribute("aria-busy", "true");
+  $("run").disabled = SERVICE || state.recorded;
+  if (!SERVICE) { state.grid = null; state.cell = null; }
   try {
     let price, paths;
-    if (state.live) {
+    if (SERVICE) {
       const body = request();
       [price, paths] = await Promise.all([
         post("price", body),
-        post("paths", { product: body.product, model: body.model, count: 140, seed: body.settings.seed }),
+        post("paths", { product: body.product, model: body.model, count: 140, seed }),
       ]);
-    } else {
+    } else if (state.recorded) {
       ({ price, paths, grid: state.grid } = await recorded(`preset-${state.preset}`));
+    } else {
+      const limits = example ? { "limits.work": WORK.example, "limits.fit": 1 } : { "limits.work": WORK.limit };
+      ({ price, paths } = await engine("price").run(ticketText(limits), 140, (share, partial) => {
+        progress.show(share);
+        if (!partial) return;
+        renderReadout(partial);
+        drawConvergence(partial, state.ticket.settings.paths);
+      }));
+    }
+    if (turn !== run.turn) return;
+    if (example && !SERVICE && !state.recorded) {
+      state.ticket.settings.paths = price.paths;
+      renderTicket();
     }
     state.last = { price, paths };
     renderReadout(price);
     drawConvergence(price);
     drawPaths(paths);
-    if (!state.live) renderGrid();
-    note.textContent = state.live ? "" : "Recorded run. Install the package to price your own ticket.";
+    say("ticket-note", state.recorded ? "A recorded GPU run: this model is not computed in the browser, so the ticket is read-only." : "");
   } catch (error) {
-    note.className = "note error";
-    note.textContent = error.message;
-  } finally {
-    $("run").disabled = !state.live;
+    if (turn !== run.turn) return;
+    if (error instanceof Cancelled) say("ticket-note", "Cancelled. The price shown uses the paths simulated until then.");
+    else {
+      say("ticket-note", error.message, true);
+      refuse(error.message);
+    }
+    example = false;
+  }
+  $("result").setAttribute("aria-busy", "false");
+  progress.hide();
+  $("run").disabled = state.recorded;
+  if (!SERVICE) {
+    $("run-grid").disabled = state.recorded || is("american")(state.ticket);
+    say("grid-note", state.recorded ? "Recorded with the run above." : is("american")(state.ticket) ? "Not available for early exercise." : "");
+    renderGrid();
+    if (example && !state.recorded && !is("american")(state.ticket)) runGrid();
   }
 }
 
@@ -239,13 +381,14 @@ async function run() {
 
 function verdict(r) {
   const ref = r.reference;
-  if (!ref) return el("p", { class: "verdict" }, "No closed form exists for this product under this model. The interval above is the evidence, together with the checks of this product family in the validation table further down.");
-  const distance = `${Math.abs(ref.z).toFixed(1)} standard errors away`;
+  if (!ref) return el("p", { class: "verdict" }, "No closed form is available for this ticket. The interval above is the evidence, together with the checks of this product family in the validation table further down.");
+  const distance = ref.z == null ? "every path paid the same" : `${Math.abs(ref.z).toFixed(1)} standard errors away`;
   if (ref.bound === "lower") {
     const gap = (ref.value - r.price) / ref.value;
     return el("p", { class: "verdict" }, `A ${ref.method} gives ${num(ref.value)}. The simulation values an exercise rule it estimated, so it is a lower bound: it sits ${(gap * 100).toFixed(2)}% below.`);
   }
   const what = ref.exact ? `${ref.method} gives ${num(ref.value)} exactly` : `A ${ref.method} gives ${num(ref.value)}`;
+  if (ref.z == null && !ref.inside) return el("p", { class: "verdict" }, `${what}. No simulated path reached the payoff, so this run says nothing about its value: use more paths.`);
   if (ref.inside) return el("p", { class: "verdict" }, `${what}: `, el("mark", { text: "inside the interval" }), `, ${distance}.`);
   return el("p", { class: "verdict" }, `${what}: outside the interval, ${distance}. A 95% interval misses the true value one time in twenty; another seed will tell.`);
 }
@@ -261,10 +404,19 @@ function greeksTable(g, spots) {
   return el("div", { class: "scroll-x", tabindex: "0", "aria-label": "Sensitivities" }, table);
 }
 
+// A ticket that cannot be priced: the previous price must not pass for its answer.
+function refuse(message) {
+  state.last = null;
+  $("readout").replaceChildren(el("p", { class: "refusal" }, el("strong", { text: "No price." }), ` ${message}`));
+  for (const id of ["convergence", "paths"]) surface($(id));
+  $("conv-note").textContent = "";
+  $("quick").replaceChildren(el("span", { class: "error", text: message }));
+}
+
 function renderReadout(r) {
   const host = $("readout");
   const meta = r.meta;
-  const where = r.device === "gpu" ? `on the ${r.gpu || "GPU"}` : "on the CPU";
+  const where = r.device === "browser" ? "in this browser" : r.device === "gpu" ? `on the ${r.gpu || "GPU"}` : "on the CPU";
   const parts = [`${int.format(r.paths)} paths`, `${int.format(meta.steps)} time step${meta.steps > 1 ? "s" : ""}`];
   if (meta.scenarios > 1) parts.push(`${meta.scenarios} scenarios`);
   const extras = [];
@@ -275,11 +427,17 @@ function renderReadout(r) {
   if (meta.monitoring_is_discretised) extras.push("continuous monitoring approximated at each step");
   if (meta.precision === "single") extras.push("float32 path arithmetic");
   const children = [
+    state.recorded ? el("p", { class: "badge", text: "Recorded GPU run, not computed here" }) : [],
     el("div", { class: "price tabular" }, num(r.price), el("small", { text: `± ${sig(r.half_width)}` })),
     el("p", { class: "how", text: `95% interval ${num(r.price - r.half_width)} to ${num(r.price + r.half_width)}.` }),
     verdict(r),
     el("p", { class: "how", text: `${parts.join(", ")}, in ${seconds(r.seconds)} ${where}${extras.length ? `. Used ${extras.join("; ")}.` : "."}` }),
-  ];
+  ].flat();
+  const gpu = state.gpu[state.preset];
+  if (r.device === "browser" && gpu) {
+    const same = gpu.paths === r.paths && num(gpu.price) === num(r.price);
+    children.push(el("p", { class: "how", text: `The same ticket recorded on the ${gpu.gpu}: ${num(gpu.price)} ± ${sig(gpu.half_width)} with ${int.format(gpu.paths)} paths${gpu.seconds ? `, in ${seconds(gpu.seconds)}` : ""}.${same ? " Same seed, same paths, same price." : ""}` }));
+  }
   if (r.greeks) children.push(greeksTable(r.greeks, request().model.spot));
   const d = r.diagnostics || {};
   if (d.autocall_probability) {
@@ -297,6 +455,7 @@ function renderReadout(r) {
     children.push(el("p", { class: "subhead", text: `Finishes in the money with probability ${(d.in_the_money_probability * 100).toFixed(1)}%.` }));
   }
   host.replaceChildren(...children);
+  $("quick").replaceChildren(el("strong", { text: num(r.price) }), ` ± ${sig(r.half_width)}`, el("span", { text: r.reference ? `reference ${num(r.reference.value)}` : "95% interval" }));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -331,13 +490,13 @@ function ticks(lo, hi, count) {
   return { values: out, digits: Math.max(0, -Math.floor(Math.log10(step))) };
 }
 
-function drawConvergence(r) {
+function drawConvergence(r, total = 0) {
   const { ctx, w, h, color } = surface($("convergence"));
   const points = r.convergence || [];
   $("conv-note").textContent = "";
   if (points.length < 2) {
     ctx.fillStyle = color("--muted");
-    ctx.fillText("This method values a fitted rule in one pass: there is no running estimate to show.", 8, 24);
+    ctx.fillText("The service values a fitted rule in one pass: there is no running estimate to show.", 8, 24);
     return;
   }
   if (r.meta.rng === "sobol") $("conv-note").textContent = "Each point adds one independent scrambling of the Sobol set.";
@@ -348,7 +507,7 @@ function drawConvergence(r) {
   if (r.reference) { lo = Math.min(lo, r.reference.value); hi = Math.max(hi, r.reference.value); }
   const margin = (hi - lo) * 0.08 || Math.abs(hi) * 0.01 || 1;
   lo -= margin; hi += margin;
-  const n = points[points.length - 1].paths;
+  const n = Math.max(total, points[points.length - 1].paths);
   const x = (p) => pad.l + (p / n) * (w - pad.l - pad.r);
   const y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
   const clampY = (v) => Math.max(pad.t, Math.min(h - pad.b, y(v)));
@@ -362,7 +521,9 @@ function drawConvergence(r) {
     ctx.fillText(v.toFixed(Math.min(yt.digits, 6)), pad.l - 8, y(v) + 4);
   }
   ctx.textAlign = "center";
-  for (const f of [0.25, 0.5, 0.75, 1]) ctx.fillText(int.format(Math.round(n * f)), Math.min(x(n * f), w - 34), h - 8);
+  for (const f of w < 480 ? [0.5] : [0.25, 0.5, 0.75]) ctx.fillText(int.format(Math.round(n * f)), x(n * f), h - 8);
+  ctx.textAlign = "right";
+  ctx.fillText(int.format(n), w - 2, h - 8);
 
   ctx.fillStyle = color("--sunken");
   ctx.beginPath();
@@ -447,7 +608,7 @@ function drawPaths(data) {
     const tw = ctx.measureText(text).width;
     ctx.fillStyle = color("--sheet");
     // Labels step to the right so that two close levels do not print on top of each other.
-    const left = pad.l + 6 + index * 96;
+    const left = Math.min(pad.l + 6 + index * 96, w - pad.r - tw - 8);
     ctx.fillRect(left, y(line.value) - 14, tw + 8, 13);
     ctx.fillStyle = color("--ink");
     ctx.fillText(text, left + 4, y(line.value) - 4);
@@ -479,25 +640,29 @@ const SPOT_MOVES = [-0.3, -0.25, -0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0
 const VOL_MOVES = [0.1, 0.075, 0.05, 0.025, 0, -0.025, -0.05, -0.075, -0.1];
 
 async function runGrid() {
-  const note = $("grid-note");
-  note.className = "note";
-  note.textContent = "Repricing every cell.";
+  const progress = progressOf("grid");
+  say("grid-note", "Repricing every cell.");
   $("run-grid").disabled = true;
   try {
     const body = request();
     body.settings = { ...body.settings, greeks: false, rng: "philox", paths: Math.min(body.settings.paths, 1 << 18) };
     delete body.settings.greeks;
     const vols = body.model.type === "black_scholes" ? VOL_MOVES.filter((v) => Math.min(...body.model.vol) + v > 0.02) : VOL_MOVES.filter((v) => v > -0.1);
-    state.grid = await post("risk-grid", { ...body, spot_moves: SPOT_MOVES, vol_moves: vols });
+    if (SERVICE) state.grid = await post("risk-grid", { ...body, spot_moves: SPOT_MOVES, vol_moves: vols });
+    else {
+      const extra = { "settings.greeks": false, "grid.spot_moves": SPOT_MOVES, "grid.vol_moves": vols, "limits.work": WORK.grid, "limits.fit": 1 };
+      state.grid = (await engine("grid").run(ticketText(extra), 0, progress.show)).price.grid;
+    }
     state.cell = null;
     renderGrid();
-    note.textContent = "";
+    say("grid-note");
   } catch (error) {
-    note.className = "note error";
-    note.textContent = error.message;
-  } finally {
-    $("run-grid").disabled = !state.live;
+    // Cancelled by a new ticket, `run` has already said what the grid shows.
+    if (error instanceof Cancelled) { if (!state.recorded && $("grid-note").textContent === "Repricing every cell.") say("grid-note", "Cancelled."); }
+    else say("grid-note", error.message, true);
   }
+  progress.hide();
+  $("run-grid").disabled = state.recorded || is("american")(state.ticket);
 }
 
 function gridGeometry(w, h, g) {
@@ -513,7 +678,7 @@ function renderGrid() {
   const { ctx, w, h, color } = surface(canvas);
   if (!g) {
     ctx.fillStyle = color("--muted");
-    ctx.fillText(state.live ? "Not run yet." : "No recorded grid for this example.", 8, 24);
+    ctx.fillText(is("american")(state.ticket) ? "The grid is not available for early exercise." : "Not run for this ticket yet.", 8, 24);
     return;
   }
   const { pad, cw, ch } = gridGeometry(w, h, g);
@@ -543,11 +708,12 @@ function renderGrid() {
   }));
   ctx.fillStyle = color("--muted");
   ctx.textAlign = "center";
-  g.spot_moves.forEach((s, i) => ctx.fillText(pct(s), pad.l + (i + 0.5) * cw, h - pad.b + 16));
+  // Narrow columns: one label in three, which keeps the unmoved market labelled.
+  g.spot_moves.forEach((s, i) => { if (cw > 44 || i % 3 === 0) ctx.fillText(pct(s), pad.l + (i + 0.5) * cw, h - pad.b + 16); });
   ctx.fillText("spot move", pad.l + (w - pad.l - pad.r) / 2, h - 6);
   ctx.textAlign = "right";
   g.vol_moves.forEach((v, j) => ctx.fillText(`${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)} pts`, pad.l - 10, pad.t + (j + 0.5) * ch + 4));
-  $("grid-caption").textContent = `Profit and loss against the unmoved market (base price ${num(g.base)}). ${g.scenarios} scenarios on ${int.format(g.paths)} common paths in ${seconds(g.seconds)} on the ${g.device.toUpperCase()}. Hover or use the arrow keys to read a cell.`;
+  $("grid-caption").textContent = `Profit and loss against the unmoved market (base price ${num(g.base)}). ${g.scenarios} scenarios on ${int.format(g.paths)} common paths in ${seconds(g.seconds)} ${g.device === "browser" ? "in this browser" : `on the ${g.device.toUpperCase()}`}. Hover, tap or use the arrow keys to read a cell.`;
   readCell();
 }
 
@@ -683,24 +849,25 @@ async function loadBenchmarks() {
 async function start() {
   ({ default: DEFAULT, presets: PRESETS } = await fetch("presets.json").then((r) => r.json()));
   state.ticket = structuredClone(DEFAULT);
-  try {
-    const response = await fetch("api/health");
-    if (!response.ok) throw new Error();
-    state.health = await response.json();
-    state.live = true;
-    const h = state.health;
-    $("status").replaceChildren(h.gpu ? "Connected. Simulations run on the " : "Connected. No GPU found: simulations run on the ", h.gpu ? el("mark", { text: h.gpu }) : "CPU", `. mcpricer ${h.version}.`);
-  } catch {
-    state.live = false;
-    $("status").textContent = "No pricing service here: the examples replay recorded runs. Install the package and run `mcpricer serve` to price your own tickets on your own GPU.";
+  if (SERVICE) {
+    try {
+      const h = await fetch("api/health").then((r) => r.json());
+      $("status").replaceChildren(h.gpu ? "Connected. Simulations run on the " : "Connected. No GPU found: simulations run on the ", h.gpu ? el("mark", { text: h.gpu }) : "CPU", `. mcpricer ${h.version}.`);
+    } catch {
+      $("status").textContent = "The pricing service does not answer. Is `mcpricer serve` still running?";
+    }
+  } else {
+    engine("price");
+    state.gpu = await recorded("gpu").catch(() => ({}));
+    $("status").replaceChildren(el("mark", { text: "Live" }), " Change any field: the price is computed again on your own device, by the project's C++ core compiled to WebAssembly.");
   }
-  $("run").disabled = !state.live;
-  $("run-grid").disabled = !state.live;
   renderPresets();
   renderTicket();
   wireGrid();
-  $("ticket").addEventListener("submit", (event) => { event.preventDefault(); if (state.live) run(); });
+  $("ticket").addEventListener("submit", (event) => { event.preventDefault(); if (!state.recorded) { clearTimeout(update.timer); run(); } });
   $("run-grid").addEventListener("click", runGrid);
+  $("run-progress").querySelector("button").addEventListener("click", () => engines.price.cancel());
+  $("grid-progress").querySelector("button").addEventListener("click", () => engines.grid.cancel());
   renderGrid();
   loadCalibration();
   loadValidation();
@@ -713,7 +880,7 @@ async function start() {
       renderGrid();
     }, 120);
   });
-  await run();
+  await run({ example: true });
 }
 
 start();
