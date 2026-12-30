@@ -174,4 +174,4 @@ site: [Checking a Monte Carlo pricer against the closed form](https://www.ahmedb
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The Sobol direction numbers are Joe and Kuo's, extracted from SciPy (BSD).
+© 2026 Ahmed Berrada. All rights reserved. See [LICENSE](LICENSE). The Sobol direction numbers are Joe and Kuo's, extracted from SciPy (BSD).
